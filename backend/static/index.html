@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Infinity Content OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/static/studio.css">
+<style>body{margin:0}</style>
+</head>
+<body>
+<div class="app" id="app">
+  <canvas id="bgfx" aria-hidden="true"></canvas>
+  <canvas id="trail" aria-hidden="true"></canvas>
+  <aside class="side" aria-label="Main navigation">
+    <div class="logo"><div class="logo-mark"><svg viewBox="0 0 40 20" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#6FA4FF"/><stop offset="1" stop-color="#C9BBFF"/></linearGradient></defs><path class="lb" pathLength="100" d="M20 10C15 3 5 3 5 10C5 17 15 17 20 10C25 3 35 3 35 10C35 17 25 17 20 10"/><path class="lt" pathLength="100" d="M20 10C15 3 5 3 5 10C5 17 15 17 20 10C25 3 35 3 35 10C35 17 25 17 20 10"/></svg></div><div><b>Infinity Content OS</b><span>Local studio · Phase 1</span></div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot" id="sideFoot">
+      <div class="row"><span>Render</span><b id="hfFfmpeg">checking…</b></div>
+      <div class="row"><span>Whisper</span><b id="hfWhisper">—</b></div>
+      <div class="row"><span>Higgsfield</span><b id="hfHiggs">—</b></div>
+      <div class="row"><span>Worker</span><b id="hfWorker">—</b></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <div class="crumb"><small id="dateLbl">Asia/Kolkata</small><b>Founder Edit</b></div>
+      <div class="agent-pill" id="agentPill" role="status" aria-live="polite"><i class="pulse"></i><b>Infinity is ready</b><span id="statusTxt">Upload founder footage to start</span></div>
+      <canvas id="pulse" class="pulse-cv" aria-hidden="true"></canvas>
+      <div class="top-spacer"></div>
+      <span class="clock mono" id="clock">--:-- IST</span>
+      <button class="btn primary" id="uploadBtn" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 13.5h11"/></svg>Upload footage</button>
+      <button class="btn" id="pauseBtn" type="button"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg><span>Pause agent</span></button>
+    </header>
+
+    <div class="grid">
+      <div class="col">
+        <div class="row1">
+          <section class="panel" id="pScript">
+            <div class="ph"><h3>Transcript &amp; cuts</h3><span class="sub" id="scriptSub">No project selected</span><div class="right"><span class="tag violet" id="modelTag">Whisper</span></div></div>
+            <div class="brief" id="brief"></div>
+            <div class="sect">
+              <div class="sect-h"><span>Opening hook · /ig-reel</span><span class="mono" id="beatLbl"></span></div>
+              <div class="hookbox" id="hookbox"><span class="note">The first sentence you say is scored as the hook once the transcript is ready.</span></div>
+            </div>
+            <div class="sect">
+              <div class="sect-h"><span>What you said</span><span class="mono" id="wordLbl">0 words</span></div>
+              <div class="words" id="words"></div>
+            </div>
+            <div class="skillchips" id="skillchips"></div>
+          </section>
+
+          <section class="panel" id="pScenes">
+            <div class="ph"><h3>Kept segments</h3><span class="sub" id="sceneSub">pauses and fillers removed</span><div class="right"><span class="tag" id="savedTag">—</span></div></div>
+            <div class="segsum" id="segsum"></div>
+            <div class="scenes" id="scenes"><div class="empty">Segments appear after the cut plan.</div></div>
+          </section>
+        </div>
+
+        <section class="panel" id="pTimeline">
+          <div class="ph tl-head"><h3>Timeline</h3><span class="sub mono" id="tc">00:00.0 / 00:00.0</span>
+            <div class="right"><span class="tag mono" id="tlTag">9:16 · 30 fps</span></div>
+          </div>
+          <div class="tl"><div class="tl-inner" id="tlInner">
+            <div class="ruler"><span></span><div class="ticks" id="ticks"></div></div>
+            <div class="track" title="Your original recording. Red = removed."><div class="tn">SRC</div><div class="lane" id="lSRC"></div></div>
+            <div class="track" title="Kept segments in output order"><div class="tn">V1</div><div class="lane" id="lV1"></div></div>
+            <div class="track" title="Punch-in zooms"><div class="tn">ZOOM</div><div class="lane" id="lZM"></div></div>
+            <div class="track" title="Burned-in captions"><div class="tn">CC</div><div class="lane" id="lCC"></div></div>
+            <div class="track" title="Your voice, cleaned"><div class="tn">A1</div><div class="lane" id="lA1"></div></div>
+            <div class="track" title="Brand end card"><div class="tn">END</div><div class="lane" id="lEND"></div></div>
+            <div class="playhead" id="playhead"></div>
+          </div></div>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="panel" id="pPreview">
+          <div class="ph"><h3>Preview</h3><span class="sub mono">1080 × 1920 · 9:16 · 30 fps</span></div>
+          <div class="pv-wrap">
+            <div class="pv-stage">
+              <div class="phone"><div class="notch"></div><div class="segs" id="segs"></div><div class="screen" id="screen"></div></div>
+              <div class="meters" aria-hidden="true"><div class="mt"><i id="mL"></i></div><div class="mt"><i id="mR"></i></div></div>
+            </div>
+            <div class="pv-meta"><span id="pvScene">—</span><span class="mono" id="pvTime">0.0 s</span></div>
+            <div class="pv-acts">
+              <button class="btn" id="btnPlay" type="button" disabled><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg><span>Play</span></button>
+              <button class="btn" id="btnRender" type="button" disabled>Re-run</button>
+              <a class="btn" id="btnExport" href="#" aria-disabled="true">Download</a>
+            </div>
+            <div class="render"><div class="rl"><span id="rLbl">Render idle</span><span class="mono" id="rPct">0%</span></div><div class="bar"><i id="rBar"></i></div></div>
+          </div>
+        </section>
+        <section class="panel" id="pQA">
+          <div class="ph"><h3>Quality check</h3><span class="sub">FFprobe + media checks</span><div class="right"><span class="tag" id="qaTag">Pending</span></div></div>
+          <div class="qa" id="qa"></div>
+        </section>
+      </div>
+
+      <div class="col feedcol">
+        <section class="panel">
+          <div class="ph"><h3>Projects</h3><div class="right"><span class="tag blue mono" id="dayCount">0</span></div></div>
+          <div class="jobs" id="jobs"><div class="emptyq">No projects yet. Upload founder footage to start.</div></div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h3>Cost</h3><span class="sub">this edit</span></div>
+          <div class="spend">
+            <div class="sp-row"><div class="l"><span>Founder Edit</span><span class="mono"><b>₹0</b> · runs locally</span></div><div class="bar ok"><i style="width:100%"></i></div></div>
+            <div class="sp-note">FFmpeg and faster-whisper run on this computer. No paid API is called.</div>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h3>Agent log</h3><span class="sub">what Infinity is doing</span></div>
+          <div class="log" id="log"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="drag-ghost" id="ghost" hidden></div>
+  <div class="cursor" id="cursor" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M3 2.5 20 10.2l-7.3 2.2-2.6 7.6z" fill="#8F76FF" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <div class="lab"><i class="sp"></i><span>Infinity</span><small id="curTxt">· idle</small></div>
+  </div>
+</div>
+
+<div class="overlay" id="upOverlay" hidden>
+  <form class="modal" id="upForm">
+    <h2>Edit founder footage</h2>
+    <p>Infinity cuts pauses and filler words, punches in, captions, cleans the audio and adds your end card. Everything runs on this computer.</p>
+    <label class="drop" id="drop" for="upFile"><b>Choose a video</b> or drop it here<br><span class="mono" id="upName">MP4, MOV, M4V, MKV or WEBM</span></label>
+    <input type="file" id="upFile" accept="video/mp4,video/quicktime,video/x-m4v,video/x-matroska,video/webm,.mp4,.mov,.m4v,.mkv,.webm" hidden>
+    <label class="field">Title<input type="text" id="upTitle" placeholder="e.g. Why clinics lose patients"></label>
+    <label class="field">Brand<select id="upBrand"></select></label>
+    <div class="toggles">
+      <label><input type="checkbox" id="optFillers" checked> Remove filler words</label>
+      <label><input type="checkbox" id="optPauses" checked> Remove long pauses</label>
+      <label><input type="checkbox" id="optZoom" checked> Punch-in zooms</label>
+      <label><input type="checkbox" id="optCaps" checked> Burn in captions</label>
+      <label><input type="checkbox" id="optCard" checked> Brand end card</label>
+    </div>
+    <div class="bar upbar" id="upBarWrap" hidden><i id="upBar"></i></div>
+    <div class="err" id="upErr" hidden></div>
+    <div class="acts"><button class="btn" type="button" id="upCancel">Cancel</button><button class="btn primary" type="submit" id="upGo" disabled>Start editing</button></div>
+  </form>
+</div>
+
+<script src="/static/studio.js"></script>
+</body>
+</html>
