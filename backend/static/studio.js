@@ -9,6 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fmt = t => { t = Math.max(0, t || 0); const m = Math.floor(t / 60); return `${m}:${(t - m*60).toFixed(1).padStart(4, '0')}`; };
 
+let view = 'founder';
 let workerPaused = false, curX = 640, curY = 320, energy = 0, speed = 1, fast = false;
 let gen = 0, curGen = 0;            // bumps when the user switches project, aborting stale animations
 let sel = null;                      // {id, jobId, es, srcDur, outDur, segments, words}
@@ -19,31 +20,44 @@ const ABORT = Symbol('abort');
 function guard(){ if (curGen !== gen) throw ABORT; }
 async function wait(ms){ guard(); if (fast) return; await sleep(ms / speed); guard(); }
 function posOf(el, fx = .5, fy = .5){ const r = el.getBoundingClientRect(), a = app.getBoundingClientRect(); return {x: r.left - a.left + r.width*fx, y: r.top - a.top + r.height*fy}; }
-async function moveTo(el, fx, fy){
-  guard(); if (!el) return;
+/* glide/tap move the shared Infinity cursor; they do nothing for elements in a hidden tab */
+const visible = el => !!(el && el.offsetParent);
+async function glide(el, fx = .5, fy = .5, spd = 1){
+  if (!visible(el)) return false;
   const pnl = el.closest('.panel');
   document.querySelectorAll('.panel.focus').forEach(x => { if (x !== pnl) x.classList.remove('focus'); });
   if (pnl) pnl.classList.add('focus');
-  if (fast) return;
   const p = posOf(el, fx, fy), d = Math.hypot(p.x - curX, p.y - curY);
-  const dur = Math.min(1000, 240 + d*.8) / speed;
+  const dur = Math.min(1000, 240 + d*.8) / spd;
   const tr = `transform ${dur}ms cubic-bezier(.45,.05,.2,1)`;
   cur.style.transition = tr; ghost.style.transition = tr;
   cur.style.transform = `translate(${p.x}px,${p.y}px)`; ghost.style.transform = `translate(${p.x+12}px,${p.y+10}px)`;
-  curX = p.x; curY = p.y; await sleep(dur + 40); guard();
+  curX = p.x; curY = p.y; await sleep(dur + 40); return true;
+}
+async function tap(){
+  spike(1); cur.classList.add('down');
+  const r = document.createElement('div'); r.className = 'ripple'; r.style.left = curX + 'px'; r.style.top = curY + 'px';
+  app.appendChild(r); setTimeout(() => r.remove(), 600);
+  await sleep(150); cur.classList.remove('down'); await sleep(90);
+}
+async function moveTo(el, fx, fy){
+  guard(); if (!el) return;
+  if (fast || !visible(el)){ const pnl = el.closest('.panel'); if (pnl && visible(el)) pnl.classList.add('focus'); return; }
+  await glide(el, fx, fy, speed); guard();
 }
 async function click(){
-  if (fast) return; spike(1); cur.classList.add('down');
+  if (fast || view !== 'founder') return; spike(1); cur.classList.add('down');
   const r = document.createElement('div'); r.className = 'ripple'; r.style.left = curX + 'px'; r.style.top = curY + 'px';
   app.appendChild(r); setTimeout(() => r.remove(), 600);
   await wait(150); cur.classList.remove('down'); await wait(90);
 }
 function say(t){ $('#curTxt').textContent = '· ' + t; }
-function setStatus(t, cls){
+function setStatus(t, cls, force){
+  if (view !== 'founder' && !force) return;
   $('#statusTxt').textContent = t;
   const p = $('#agentPill'); const c = workerPaused ? 'paused' : cls || '';
   p.className = 'agent-pill' + (c ? ' ' + c : '');
-  p.querySelector('b').textContent = workerPaused ? 'Agent paused' : cls === 'done' ? 'Edit finished' : cls === 'wait' ? 'Needs attention' : cls === 'idle' ? 'Infinity is ready' : 'Infinity is working';
+  p.querySelector('b').textContent = workerPaused ? 'Agent paused' : cls === 'done' ? (view === 'founder' ? 'Edit finished' : 'Infinity is done') : cls === 'wait' ? 'Needs attention' : cls === 'idle' ? 'Infinity is ready' : 'Infinity is working';
 }
 function istNow(){ return new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Kolkata', hour:'2-digit', minute:'2-digit'}).format(new Date()); }
 function log(html, kind){ const l = $('#log'); const d = document.createElement('div'); d.className = 'll' + (kind ? ' ' + kind : ''); d.innerHTML = `<time>${istNow()}</time><span>${html}</span>`; l.prepend(d); while (l.children.length > 40) l.lastChild.remove(); }
@@ -98,23 +112,45 @@ function pulse(){
 function setMeters(on){ const l = on ? .35 + Math.random()*.5 : 0, r = on ? .3 + Math.random()*.5 : 0; $('#mL').style.height = (100 - l*100) + '%'; $('#mR').style.height = (100 - r*100) + '%'; }
 
 /* ---------------- static UI ---------------- */
+const ICONS = {
+  founder: '<path d="M2.5 4.5h7v7h-7zM9.5 7l4-2v6l-4-2"/>',
+  script: '<path d="M3 2.5h7l3 3v8H3zM5.5 7h5M5.5 9.5h5M5.5 12h3"/>',
+  video: '<path d="M8 1.8l1.5 3.6 3.7.4-2.8 2.5.8 3.7L8 10.1 4.8 12l.8-3.7L2.8 5.8l3.7-.4z"/>',
+  planner: '<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',
+  costs: '<circle cx="8" cy="8" r="5.5"/><path d="M6 6h4M6 8h4M8 8l-2 3"/>',
+  settings: '<circle cx="8" cy="8" r="2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>',
+};
 const NAV = [
-  ['Production', [['Overview'], ['Founder Edit', 1], ['Live Production'], ['AI Creative Studio'], ['UGC Generator'], ['Cinematic Generator'], ['AI Video Editor'], ['Script Lab']]],
-  ['Plan', [['Content Calendar'], ['Brand Workspaces'], ['Presenter Library'], ['Asset Library']]],
-  ['System', [['Generation Queue'], ['Analytics'], ['API Providers'], ['Hardware Monitor'], ['Settings']]],
+  ['Create', [['Founder Edit', 'founder'], ['Script Studio', 'script'], ['AI Video Studio', 'video']]],
+  ['Plan', [['Planner & Review', 'planner']]],
+  ['System', [['Costs & Budget', 'costs'], ['Settings', 'settings']]],
 ];
+const TITLES = {founder:'Founder Edit', script:'Script Studio', video:'AI Video Studio', planner:'Planner & Review', costs:'Costs & Budget', settings:'Settings'};
 function buildNav(){
   const nav = $('#nav');
   for (const [grp, items] of NAV){
     const l = document.createElement('div'); l.className = 'nav-label'; l.textContent = grp; nav.appendChild(l);
-    for (const [name, on] of items){
-      const b = document.createElement('button'); b.type = 'button'; if (on) b.className = 'on';
-      b.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="${on ? 5 : 3}"/></svg><span>${name}</span>${on ? '<i class="live-dot"></i>' : ''}`;
-      b.addEventListener('click', () => { if (!on) toast(`<b>${name}</b> arrives in a later phase. Founder Edit is the working screen today.`); });
+    for (const [name, key] of items){
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.view = key;
+      b.innerHTML = `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">${ICONS[key]}</svg><span>${name}</span><i class="live-dot" hidden></i>`;
+      b.addEventListener('click', () => showView(key));
       nav.appendChild(b);
     }
   }
 }
+function showView(key){
+  if (!TITLES[key]) key = 'founder';
+  view = key;
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.dataset.view !== key);
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.view === key));
+  $('#crumbTitle').textContent = TITLES[key];
+  document.querySelectorAll('.only-founder').forEach(x => x.hidden = key !== 'founder');
+  document.querySelectorAll('.panel.focus').forEach(x => x.classList.remove('focus'));
+  if (location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
+  if (key === 'founder') setStatus(sel ? (sel.live ? 'Following the live edit' : 'Showing an edit') : 'Upload founder footage to start', sel && sel.live ? '' : 'idle');
+  dispatchEvent(new CustomEvent('icos:view', {detail: key}));
+}
+function liveDot(key, on){ const d = document.querySelector(`#nav button[data-view="${key}"] .live-dot`); if (d) d.hidden = !on; }
 function idleScreen(msg){ $('#screen').innerHTML = `<div class="idle2"><div class="core"></div><span>${esc(msg)}</span><div class="dots"><i></i><i></i><i></i></div></div>`; $('#segs').innerHTML = ''; }
 function ruler(total){
   const t = $('#ticks'); t.innerHTML = ''; if (!total) return;
@@ -346,7 +382,8 @@ function subscribe(p){
 
 /* ---------------- projects ---------------- */
 async function refreshProjects(){
-  try { projects = await api('/api/projects'); } catch { return; }
+  try { projects = await api('/api/projects?kind=founder_edit'); } catch { return; }
+  liveDot('founder', projects.some(p => p.job && ['queued','running'].includes(p.job.status)));
   $('#dayCount').textContent = projects.length;
   const box = $('#jobs');
   if (!projects.length){ box.innerHTML = '<div class="emptyq">No projects yet. Upload founder footage to start.</div>'; return; }
@@ -434,17 +471,24 @@ async function health(){
     $('#hfWhisper').textContent = h.whisper_model + (h.whisper_loaded ? ' · loaded' : '');
     workerPaused = h.worker.paused; $('#hfWorker').textContent = workerPaused ? 'Paused' : 'Running'; $('#hfWorker').style.color = workerPaused ? 'var(--warn)' : 'var(--ok)';
     $('#pauseBtn span').textContent = workerPaused ? 'Resume agent' : 'Pause agent';
+    $('#hfClaude').textContent = h.claude.available ? 'Connected' : 'Not found'; $('#hfClaude').style.color = h.claude.available ? 'var(--ok)' : 'var(--warn)';
   } catch { $('#hfWorker').textContent = 'Offline'; $('#hfWorker').style.color = 'var(--bad)'; }
+}
+async function providers(){
+  try { const pv = await api('/api/providers'); const hg = pv.find(p => p.key === 'higgsfield'); const ok = hg && hg.configured;
+    $('#hfHiggs').textContent = ok ? 'Key set' : hg && hg.key_state === 'incomplete' ? 'Key incomplete' : 'No key'; $('#hfHiggs').style.color = ok ? 'var(--ok)' : 'var(--warn)'; } catch {}
 }
 async function init(){
   buildNav(); wireUpload(); bgfx(); trail(); pulse(); resetPanels(null);
   setInterval(() => { $('#clock').textContent = istNow() + ' IST'; }, 1000); $('#clock').textContent = istNow() + ' IST';
   $('#dateLbl').textContent = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Kolkata', weekday:'short', day:'numeric', month:'short'}).format(new Date()) + ' · Asia/Kolkata';
   try { brands = await api('/api/brands'); $('#upBrand').innerHTML = brands.map(b => `<option value="${esc(b.slug)}">${esc(b.name)}</option>`).join(''); } catch {}
-  try { const pv = await api('/api/providers'); const hg = pv.find(p => p.key === 'higgsfield'); $('#hfHiggs').textContent = hg && hg.configured ? 'Key set · not wired' : 'No key'; $('#hfHiggs').style.color = 'var(--warn)'; } catch {}
-  health(); setInterval(health, 5000);
+  health(); setInterval(health, 5000); providers(); setInterval(providers, 15000);
+  showView((location.hash || '#founder').slice(1));
   await refreshProjects(); setInterval(refreshProjects, 2500);
   if (!projects.length) setStatus('Upload founder footage to start', 'idle');
 }
+window.ICOS = {glide, tap, say, setStatus: (t, cls) => setStatus(t, cls, true), log, toast, api, esc, sleep, spike, setBar, istNow, liveDot, providers,
+  get view(){ return view; }, get brands(){ return brands; }, get paused(){ return workerPaused; }};
 init();
 })();

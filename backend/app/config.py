@@ -41,7 +41,50 @@ WHISPER_DEVICE = os.getenv("ICOS_WHISPER_DEVICE", "auto")  # auto | cpu | cuda
 MAX_UPLOAD_MB = int(os.getenv("ICOS_MAX_UPLOAD_MB", "2048"))
 ALLOWED_VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm"}
 
-HIGGSFIELD_API_KEY = os.getenv("HIGGSFIELD_API_KEY", "")
+# Higgsfield (docs.higgsfield.ai): auth header is "Key <id>:<secret>". Accepts either
+# HIGGSFIELD_API_KEY="<id>:<secret>" or HF_API_KEY_ID + HF_API_KEY_SECRET.
+HIGGSFIELD_API_BASE = os.getenv("HIGGSFIELD_API_BASE", "https://api.higgsfield.ai")
+
+# Local Claude Code CLI (uses the plan you are signed in with; no API key). Override the path if needed.
+CLAUDE_BIN = os.getenv("ICOS_CLAUDE_BIN", "")
+CLAUDE_TIMEOUT = int(os.getenv("ICOS_CLAUDE_TIMEOUT", "600"))
+
+SECRET_KEYS = ("HIGGSFIELD_API_KEY", "HF_API_KEY_ID", "HF_API_KEY_SECRET")
+
+
+def higgsfield_auth() -> str:
+    """Returns '<id>:<secret>' or '' (read fresh so keys saved from Settings apply without restart)."""
+    combined = os.getenv("HIGGSFIELD_API_KEY", "").strip()
+    if ":" in combined:
+        return combined
+    kid, sec = os.getenv("HF_API_KEY_ID", "").strip(), os.getenv("HF_API_KEY_SECRET", "").strip()
+    if kid and sec:
+        return f"{kid}:{sec}"
+    return ""
+
+
+def higgsfield_key_state() -> str:
+    if higgsfield_auth():
+        return "set"
+    if os.getenv("HIGGSFIELD_API_KEY", "").strip() or os.getenv("HF_API_KEY_ID", "").strip():
+        return "incomplete"  # only one half of id:secret was given
+    return "missing"
+
+
+def write_env(updates: dict[str, str]) -> None:
+    """Updates keys in the project .env (creating it if needed) and in this process. Values never logged."""
+    env = ROOT / ".env"
+    lines = env.read_text(encoding="utf-8").splitlines() if env.exists() else []
+    done = set()
+    for i, line in enumerate(lines):
+        key = line.split("=", 1)[0].strip()
+        if key in updates and not line.lstrip().startswith("#"):
+            lines[i] = f"{key}={updates[key]}"
+            done.add(key)
+    lines += [f"{k}={v}" for k, v in updates.items() if k not in done]
+    env.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    for k, v in updates.items():
+        os.environ[k] = v
 
 FFMPEG = os.getenv("ICOS_FFMPEG", "ffmpeg")
 FFPROBE = os.getenv("ICOS_FFPROBE", "ffprobe")

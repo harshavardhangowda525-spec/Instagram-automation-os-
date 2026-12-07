@@ -18,7 +18,7 @@ def client(tmp_path_factory):
     from backend.app import main
     importlib.reload(main)
     from fastapi.testclient import TestClient
-    with TestClient(main.app) as c:
+    with TestClient(main.app, base_url="http://127.0.0.1:8420") as c:
         yield c
 
 
@@ -29,9 +29,15 @@ def test_health_and_brands(client):
     assert slugs == ["infinity-web-apps", "orbit-ai"]
 
 
-def test_higgsfield_never_fakes_results(client):
+def test_higgsfield_needs_key(client):
     hg = next(p for p in client.get("/api/providers").json() if p["key"] == "higgsfield")
-    assert hg["available"] is False
+    assert hg["available"] is False and hg["key_state"] == "missing"
+
+
+def test_blocks_foreign_host_and_cross_site(client):
+    assert client.get("/api/health", headers={"host": "evil.example"}).status_code == 403
+    r = client.post("/api/worker/pause", headers={"origin": "https://evil.example"})
+    assert r.status_code == 403
 
 
 def test_rejects_bad_uploads(client):

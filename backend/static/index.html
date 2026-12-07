@@ -15,11 +15,12 @@
   <canvas id="bgfx" aria-hidden="true"></canvas>
   <canvas id="trail" aria-hidden="true"></canvas>
   <aside class="side" aria-label="Main navigation">
-    <div class="logo"><div class="logo-mark"><svg viewBox="0 0 40 20" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#6FA4FF"/><stop offset="1" stop-color="#C9BBFF"/></linearGradient></defs><path class="lb" pathLength="100" d="M20 10C15 3 5 3 5 10C5 17 15 17 20 10C25 3 35 3 35 10C35 17 25 17 20 10"/><path class="lt" pathLength="100" d="M20 10C15 3 5 3 5 10C5 17 15 17 20 10C25 3 35 3 35 10C35 17 25 17 20 10"/></svg></div><div><b>Infinity Content OS</b><span>Local studio · Phase 1</span></div></div>
+    <div class="logo"><div class="logo-mark"><svg viewBox="0 0 40 20" aria-hidden="true"><defs><linearGradient id="lg" x1="0" x2="1"><stop offset="0" stop-color="#6FA4FF"/><stop offset="1" stop-color="#C9BBFF"/></linearGradient></defs><path class="lb" pathLength="100" d="M20 10C15 3 5 3 5 10C5 17 15 17 20 10C25 3 35 3 35 10C35 17 25 17 20 10"/><path class="lt" pathLength="100" d="M20 10C15 3 5 3 5 10C5 17 15 17 20 10C25 3 35 3 35 10C35 17 25 17 20 10"/></svg></div><div><b>Infinity Content OS</b><span>Local studio</span></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="side-foot" id="sideFoot">
       <div class="row"><span>Render</span><b id="hfFfmpeg">checking…</b></div>
       <div class="row"><span>Whisper</span><b id="hfWhisper">—</b></div>
+      <div class="row"><span>Claude</span><b id="hfClaude">—</b></div>
       <div class="row"><span>Higgsfield</span><b id="hfHiggs">—</b></div>
       <div class="row"><span>Worker</span><b id="hfWorker">—</b></div>
     </div>
@@ -27,15 +28,16 @@
 
   <div class="main">
     <header class="top">
-      <div class="crumb"><small id="dateLbl">Asia/Kolkata</small><b>Founder Edit</b></div>
+      <div class="crumb"><small id="dateLbl">Asia/Kolkata</small><b id="crumbTitle">Founder Edit</b></div>
       <div class="agent-pill" id="agentPill" role="status" aria-live="polite"><i class="pulse"></i><b>Infinity is ready</b><span id="statusTxt">Upload founder footage to start</span></div>
       <canvas id="pulse" class="pulse-cv" aria-hidden="true"></canvas>
       <div class="top-spacer"></div>
       <span class="clock mono" id="clock">--:-- IST</span>
-      <button class="btn primary" id="uploadBtn" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 13.5h11"/></svg>Upload footage</button>
+      <button class="btn primary only-founder" id="uploadBtn" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 13.5h11"/></svg>Upload footage</button>
       <button class="btn" id="pauseBtn" type="button"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg><span>Pause agent</span></button>
     </header>
 
+    <div class="view" data-view="founder">
     <div class="grid">
       <div class="col">
         <div class="row1">
@@ -118,6 +120,204 @@
         </section>
       </div>
     </div>
+    </div>
+    <!-- ===================== Script Studio ===================== -->
+    <div class="view" data-view="script" hidden>
+    <div class="grid g3">
+      <div class="col">
+        <section class="panel" id="sBriefP">
+          <div class="ph"><h3>Brief</h3><span class="sub">Claude writes with the ig-* skills</span><div class="right"><span class="tag violet" id="sClaudeTag">Claude</span></div></div>
+          <form class="form" id="sForm">
+            <label class="field">Brand<select id="sBrand"></select></label>
+            <div class="field">Format<div class="fmtgrid" id="sFormats"></div></div>
+            <label class="field">What is it about?<textarea id="sBrief" rows="6" maxlength="8000" placeholder="e.g. Dental clinics lose patients because their booking page takes 6 taps. Show the 3 fixes we made for a clinic in Bengaluru. Real detail you have: one clinic went from 2 to 9 online bookings a week."></textarea></label>
+            <p class="hint">Give real details (numbers, names, what happened). Claude marks anything it would need to invent as <b>[NEEDS SOURCE]</b> instead of making it up.</p>
+            <button class="btn primary" id="sGo" type="submit">Write it</button>
+          </form>
+        </section>
+        <section class="panel">
+          <div class="ph"><h3>Drafts</h3><div class="right"><span class="tag blue mono" id="sCount">0</span></div></div>
+          <div class="jobs" id="sList"><div class="emptyq">No drafts yet.</div></div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel" id="sRunP">
+          <div class="ph"><h3>Infinity is writing</h3><span class="sub" id="sRunSub">Pick a format and write a brief</span><div class="right"><span class="tag" id="sSkillTag">—</span></div></div>
+          <div class="steps" id="sSteps"></div>
+          <div class="doc" id="sDoc"><div class="empty">The draft appears here, section by section.</div></div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel" id="sHooksP">
+          <div class="ph"><h3>Hook scores</h3><span class="sub">/ig-reel hookscore</span></div>
+          <div class="hooks" id="sHooks"><div class="emptyq">Scored once the draft is in.</div></div>
+        </section>
+        <section class="panel" id="sCheckP">
+          <div class="ph"><h3>Human check</h3><span class="sub">/ig-human + caption lint</span><div class="right"><span class="tag" id="sHumanTag">—</span></div></div>
+          <div class="checks" id="sChecks"></div>
+        </section>
+        <section class="panel" id="sReviewP">
+          <div class="ph"><h3>Review</h3><span class="sub">nothing is posted for you</span><div class="right"><span class="tag" id="sReviewTag">—</span></div></div>
+          <div class="reviewbox">
+            <div class="acts3"><button class="btn" id="sApprove" type="button" disabled>Approve</button><button class="btn" id="sReject" type="button" disabled>Reject</button><button class="btn" id="sCopy" type="button" disabled>Copy text</button></div>
+            <div class="sp-note" id="sPath"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    </div>
+
+    <!-- ===================== AI Video Studio ===================== -->
+    <div class="view" data-view="video" hidden>
+    <div class="grid g3">
+      <div class="col">
+        <section class="panel" id="vReqP">
+          <div class="ph"><h3>New AI request</h3><span class="sub">Higgsfield · you approve every cost</span><div class="right"><span class="tag" id="vKeyTag">—</span></div></div>
+          <form class="form" id="vForm">
+            <div class="seg wide" id="vMode" role="tablist">
+              <button type="button" data-m="ugc" class="on">UGC scene</button><button type="button" data-m="image">Image</button><button type="button" data-m="animate">Animate image</button>
+            </div>
+            <p class="hint" id="vModeHint"></p>
+            <label class="field">Brand<select id="vBrand"></select></label>
+            <label class="field" data-for="ugc image">Image prompt<textarea id="vImgPrompt" rows="3" maxlength="1900" placeholder="Vertical photo, a founder at a laptop in a small Bengaluru office, warm window light, phone-camera look"></textarea></label>
+            <label class="field" data-for="ugc animate">Motion prompt<textarea id="vMotion" rows="2" maxlength="1900" placeholder="Slow push-in, she looks up from the laptop and smiles at the camera"></textarea></label>
+            <div class="field" data-for="animate">Image to animate
+              <select id="vSource"><option value="">Upload an image…</option></select>
+              <label class="drop small" id="vDrop" for="vFile"><b>Choose JPG / PNG / WEBP</b><br><span class="mono" id="vFileName">or drop it here</span></label>
+              <input type="file" id="vFile" accept="image/jpeg,image/png,image/webp" hidden>
+              <label class="chk"><input type="checkbox" id="vPerson"> This image shows a real person</label>
+              <label class="field" id="vConsentBox" hidden>Their name<input type="text" id="vConsentName" maxlength="200" placeholder="Full name">
+                <span class="chk"><input type="checkbox" id="vConsent"> I have their consent to animate their likeness with AI</span></label>
+            </div>
+            <label class="field" data-for="ugc animate">Length<select id="vDur"><option value="6">6 seconds</option><option value="10">10 seconds</option></select></label>
+            <button class="btn primary" id="vQuote" type="submit">Get cost estimate</button>
+          </form>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel" id="vQuoteP">
+          <div class="ph"><h3>Cost check</h3><span class="sub">from Higgsfield's estimate endpoint</span><div class="right"><span class="tag" id="vQuoteTag">No quote</span></div></div>
+          <div class="quote" id="vQuoteBox"><div class="empty">Get an estimate. Nothing is generated or charged until you approve it.</div></div>
+        </section>
+        <section class="panel" id="vGenP">
+          <div class="ph"><h3>Generation</h3><span class="sub" id="vGenSub">—</span><div class="right"><span class="tag mono" id="vElapsed">0s</span></div></div>
+          <div class="pv-wrap">
+            <div class="pv-stage"><div class="phone"><div class="notch"></div><div class="screen" id="vScreen"></div></div></div>
+            <div class="steps" id="vSteps"></div>
+            <div class="pv-acts"><a class="btn" id="vDownload" href="#" aria-disabled="true">Download</a></div>
+          </div>
+        </section>
+      </div>
+      <div class="col feedcol">
+        <section class="panel">
+          <div class="ph"><h3>AI requests</h3><div class="right"><span class="tag blue mono" id="vCount">0</span></div></div>
+          <div class="jobs" id="vList"><div class="emptyq">No AI requests yet.</div></div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h3>Budget</h3><span class="sub">this month</span></div>
+          <div class="spend" id="vBudget"></div>
+        </section>
+      </div>
+    </div>
+    </div>
+
+    <!-- ===================== Planner & Review ===================== -->
+    <div class="view" data-view="planner" hidden>
+    <div class="grid g2">
+      <div class="col">
+        <section class="panel" id="pWeekP">
+          <div class="ph"><h3>Content calendar</h3><span class="sub mono" id="pRange">—</span>
+            <div class="right"><button class="btn ghost" id="pPrev" type="button" aria-label="Previous week">‹</button><button class="btn ghost" id="pToday" type="button">This week</button><button class="btn ghost" id="pNext" type="button" aria-label="Next week">›</button></div></div>
+          <div class="week" id="pWeek"></div>
+        </section>
+        <section class="panel" id="pPlanP">
+          <div class="ph"><h3>Plan this week with Claude</h3><span class="sub">/ig-plan · 4–5 posts, at least 3 reels</span></div>
+          <form class="form row2" id="pForm">
+            <label class="field">Brand<select id="pBrand"></select></label>
+            <label class="field grow">What happened this week?<textarea id="pBrief" rows="3" maxlength="8000" placeholder="Shipped the booking widget for 2 clinics. A client asked why their site is slow. We're opening 5 early-access slots for Orbit AI."></textarea></label>
+            <button class="btn primary" id="pGo" type="submit">Plan the week</button>
+          </form>
+          <div class="sp-note pad" id="pPlanNote"></div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel" id="pReviewP">
+          <div class="ph"><h3>Review queue</h3><span class="sub">approve, reject, or mark posted</span><div class="right"><span class="tag blue mono" id="pRevCount">0</span></div></div>
+          <div class="jobs" id="pReview"><div class="emptyq">Drafts waiting for you show up here.</div></div>
+        </section>
+        <section class="panel" id="pAutoP">
+          <div class="ph"><h3>Daily automation</h3><span class="sub">Asia/Kolkata</span><div class="right"><span class="tag" id="pAutoTag">Off</span></div></div>
+          <div class="form">
+            <label class="chk"><input type="checkbox" id="pAutoOn"> Draft today's planned posts automatically</label>
+            <label class="field">Time (IST)<input type="time" id="pAutoTime" value="09:00"></label>
+            <p class="hint">Uses your Claude plan. Drafts go to the review queue. Nothing is ever posted for you.</p>
+            <div class="acts3"><button class="btn" id="pAutoSave" type="button">Save</button><button class="btn" id="pAutoRun" type="button">Run today's now</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+    </div>
+
+    <!-- ===================== Costs & Budget ===================== -->
+    <div class="view" data-view="costs" hidden>
+    <div class="grid g2">
+      <div class="col">
+        <section class="panel" id="cSumP">
+          <div class="ph"><h3>This month</h3><span class="sub">Asia/Kolkata calendar month</span><div class="right"><span class="tag" id="cTag">—</span></div></div>
+          <div class="gauge" id="cGauge"></div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h3>Spend log</h3><span class="sub">estimates are Higgsfield's own; failed and blocked requests are not charged</span></div>
+          <div class="table" id="cTable"></div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel">
+          <div class="ph"><h3>By provider</h3></div>
+          <div class="spend" id="cBy"></div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h3>How costs work</h3></div>
+          <div class="spend"><div class="sp-note">Founder Edit runs on this computer: ₹0.<br>Script Studio and the Planner use your Claude plan through the Claude Code CLI. They are not billed per use; the API-equivalent figure is shown for transparency only.<br>Higgsfield: every request is estimated with Higgsfield's estimate endpoint and needs your approval. Requests that would go over the monthly cap are blocked.</div></div>
+        </section>
+      </div>
+    </div>
+    </div>
+
+    <!-- ===================== Settings ===================== -->
+    <div class="view" data-view="settings" hidden>
+    <div class="grid g2">
+      <div class="col">
+        <section class="panel" id="tHfP">
+          <div class="ph"><h3>Higgsfield API key</h3><span class="sub">stored in your local .env, never shown again</span><div class="right"><span class="tag" id="tHfTag">—</span></div></div>
+          <form class="form" id="tHfForm" autocomplete="off">
+            <p class="hint">Create a key at Higgsfield (cloud.higgsfield.ai). It has two parts: a key id and a secret. Paste both here, or paste <span class="mono">id:secret</span> into the first box.</p>
+            <label class="field">Key id<input type="password" id="tHfId" autocomplete="off" spellcheck="false"></label>
+            <label class="field">Secret<input type="password" id="tHfSecret" autocomplete="off" spellcheck="false"></label>
+            <div class="acts3"><button class="btn primary" type="submit">Save key</button><button class="btn" type="button" id="tHfClear">Remove key</button></div>
+          </form>
+        </section>
+        <section class="panel" id="tBudgetP">
+          <div class="ph"><h3>Budget</h3></div>
+          <form class="form row2" id="tBudgetForm">
+            <label class="field">Monthly cap (₹)<input type="number" id="tBudget" min="0" step="50"></label>
+            <label class="field">USD → INR rate<input type="number" id="tRate" min="1" step="0.01"></label>
+            <button class="btn" type="submit">Save</button>
+          </form>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel" id="tClaudeP">
+          <div class="ph"><h3>Claude on this computer</h3><div class="right"><span class="tag" id="tClaudeTag">—</span></div></div>
+          <div class="kv" id="tClaude"></div>
+        </section>
+        <section class="panel">
+          <div class="ph"><h3>Where things are</h3></div>
+          <div class="kv" id="tPaths"></div>
+        </section>
+      </div>
+    </div>
+    </div>
   </div>
 
   <div class="drag-ghost" id="ghost" hidden></div>
@@ -149,5 +349,6 @@
 </div>
 
 <script src="/static/studio.js"></script>
+<script src="/static/modules.js"></script>
 </body>
 </html>

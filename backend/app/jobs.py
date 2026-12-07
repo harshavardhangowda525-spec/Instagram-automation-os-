@@ -47,19 +47,28 @@ class JobContext:
 
 
 def _handlers():
-    from . import founder
-    return {"founder_edit": founder.run}
+    from . import aivideo, founder, studio_jobs
+    return {"founder_edit": founder.run, "script": studio_jobs.run_script, "plan": studio_jobs.run_plan,
+            "ai_video": aivideo.run}
 
 
 def _final_error(exc: Exception) -> bool:
+    from .aivideo import AIVideoFailed
+    from .claude_local import ClaudeError
     from .founder import QAFailed
     from .media import MediaError
-    return isinstance(exc, (QAFailed, MediaError))
+    from .providers.base import ProviderNotReady
+    from .providers.higgsfield import HiggsfieldError
+    if isinstance(exc, HiggsfieldError):  # retry only rate limits / outages, never bad requests
+        return exc.status not in (0, 429, 500, 502, 503, 504)
+    return isinstance(exc, (QAFailed, MediaError, AIVideoFailed, ClaudeError, ProviderNotReady))
 
 
 class Worker:
-    def __init__(self):
-        self.paused = threading.Event()
+    """One thread per lane: local rendering never waits behind a slow cloud request, and vice versa."""
+    def __init__(self, types: tuple[str, ...], name: str, paused: threading.Event | None = None):
+        self.types, self.name = types, name
+        self.paused = paused or threading.Event()
         self.stopping = threading.Event()
         self.thread: threading.Thread | None = None
         self.current: str | None = None
@@ -67,7 +76,7 @@ class Worker:
     def start(self):
         self.recover()
         self.stopping.clear()
-        self.thread = threading.Thread(target=self._loop, name="icos-worker", daemon=True)
+        self.thread = threading.Thread(target=self._loop, name=f"icos-{self.name}", daemon=True)
         self.thread.start()
 
     def stop(self):
@@ -78,14 +87,15 @@ class Worker:
     def recover(self):
         """Crash recovery: anything left 'running' by a dead process goes back to the queue."""
         with db.SessionLocal() as s:
-            for job in s.query(Job).filter(Job.status == "running").all():
+            for job in s.query(Job).filter(Job.status == "running", Job.type.in_(self.types)).all():
                 job.status = "queued"
                 s.add(JobEvent(job_id=job.id, kind="recovered", data={"message": "Worker restarted; job re-queued."}))
             s.commit()
 
     def _claim(self) -> Job | None:
         with db.SessionLocal() as s:
-            job = s.query(Job).filter(Job.status == "queued").order_by(Job.created_at).first()
+            job = (s.query(Job).filter(Job.status == "queued", Job.type.in_(self.types))
+                   .order_by(Job.created_at).first())
             if not job:
                 return None
             n = s.execute(update(Job).where(Job.id == job.id, Job.status == "queued")
@@ -99,6 +109,10 @@ class Worker:
             job.status, job.error = status, error
             proj = s.get(Project, job.project_id)
             proj.status = {"queued": "queued", "running": "working"}.get(status, status)
+            if status == "failed" and proj.kind == "script":
+                from .db import PlanItem
+                for it in s.query(PlanItem).filter_by(project_id=proj.id, status="drafting"):
+                    it.status, it.project_id = "idea", ""
             s.commit()
 
     def _loop(self):
@@ -131,4 +145,5 @@ class Worker:
                 self.current = None
 
 
-worker = Worker()
+worker = Worker(("founder_edit",), "render")
+cloud_worker = Worker(("script", "plan", "ai_video"), "studio", paused=worker.paused)  # shares the pause switch

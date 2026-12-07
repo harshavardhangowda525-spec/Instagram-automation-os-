@@ -9,15 +9,17 @@ import shutil
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import config, db, media, skills
 from .db import Asset, AuditLog, Brand, Job, JobEvent, Project, QualityReport
 from .founder import DEFAULT_SETTINGS
-from .jobs import TERMINAL, worker
+from .jobs import TERMINAL, cloud_worker, worker
+from .planner import scheduler
+from .routes_studio import router as studio_router
 from .providers import PROVIDERS
 
 SAFE_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
@@ -28,11 +30,31 @@ SAFE_ID = re.compile(r"^[a-f0-9]{12}$")
 async def lifespan(app: FastAPI):
     db.init()
     worker.start()
+    cloud_worker.start()
+    scheduler.start()
     yield
+    scheduler.stop()
+    cloud_worker.stop()
     worker.stop()
 
 
 app = FastAPI(title="Infinity Content OS", lifespan=lifespan)
+app.include_router(studio_router)
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    """Blocks DNS-rebinding (foreign Host header) and cross-site requests from other web pages."""
+    host = (request.headers.get("host") or "").rsplit(":", 1)[0]
+    if host not in LOCAL_HOSTS:
+        return JSONResponse({"detail": "This studio only answers on localhost."}, status_code=403)
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and origin:
+        o = re.sub(r"^https?://", "", origin).rsplit(":", 1)[0]
+        if o not in LOCAL_HOSTS:
+            return JSONResponse({"detail": "Cross-site request blocked."}, status_code=403)
+    return await call_next(request)
 
 
 def _project(s, pid: str) -> Project:
@@ -59,7 +81,8 @@ def _project_json(p: Project) -> dict:
 @app.get("/api/health")
 def health():
     from .transcribe import _model_name
-    return {"ok": True, "tools": media.tools(), "skills": skills.available(), "whisper_model": config.WHISPER_MODEL,
+    from . import claude_local
+    return {"ok": True, "tools": media.tools(), "claude": claude_local.status(), "skills": skills.available(), "whisper_model": config.WHISPER_MODEL,
             "whisper_loaded": _model_name, "worker": {"paused": worker.paused.is_set(), "current": worker.current},
             "host": config.HOST, "export_dir": str(config.EXPORT_DIR)}
 
@@ -78,9 +101,12 @@ def brands():
 
 # ---------------------------------------------------------------- projects
 @app.get("/api/projects")
-def list_projects():
+def list_projects(kind: str = ""):
     with db.SessionLocal() as s:
-        return [_project_json(p) for p in s.query(Project).order_by(Project.created_at.desc()).limit(50)]
+        q = s.query(Project)
+        if kind:
+            q = q.filter(Project.kind == kind)
+        return [_project_json(p) for p in q.order_by(Project.created_at.desc()).limit(50)]
 
 
 @app.get("/api/projects/{pid}")
@@ -150,7 +176,10 @@ def retry_project(pid: str):
         p = _project(s, pid)
         if any(j.status in ("queued", "running") for j in p.jobs):
             raise HTTPException(409, "This project already has a job in progress")
-        s.add(Job(project_id=pid, type="founder_edit"))
+        if p.kind == "ai_video":
+            raise HTTPException(409, "Paid AI requests are not re-run automatically. Create a new quote instead.")
+        s.add(Job(project_id=pid, type=p.kind if p.kind in ("script", "plan") else "founder_edit",
+                  max_attempts=1 if p.kind in ("script", "plan") else 2))
         p.status = "queued"
         s.commit()
         return _project_json(s.get(Project, pid))

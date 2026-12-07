@@ -108,6 +108,81 @@ class AuditLog(Base):
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+class PlanItem(Base):
+    """One planned post on the content calendar. Drafts go to review; nothing is ever posted for you."""
+    __tablename__ = "plan_items"
+    id: Mapped[str] = mapped_column(String(16), primary_key=True, default=new_id)
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id"), index=True)
+    day: Mapped[str] = mapped_column(String(10), index=True)  # YYYY-MM-DD (Asia/Kolkata)
+    slot: Mapped[str] = mapped_column(String(8), default="")  # HH:MM suggestion
+    format: Mapped[str] = mapped_column(String(24), default="reel")
+    idea: Mapped[str] = mapped_column(Text, default="")
+    angle: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="idea", index=True)  # idea|drafting|review|approved|rejected|posted
+    project_id: Mapped[str] = mapped_column(String(16), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    brand: Mapped[Brand] = relationship()
+
+
+class CostEntry(Base):
+    """Spend log. Estimated entries come from the provider's own estimate endpoint."""
+    __tablename__ = "cost_entries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+    provider: Mapped[str] = mapped_column(String(32))
+    project_id: Mapped[str] = mapped_column(String(16), default="")
+    usd: Mapped[float] = mapped_column(Float, default=0.0)
+    inr: Mapped[float] = mapped_column(Float, default=0.0)
+    counted: Mapped[bool] = mapped_column(Boolean, default=True)  # False = not billed (plan usage, failed, refunded)
+    note: Mapped[str] = mapped_column(Text, default="")
+
+
+class Setting(Base):
+    """Non-secret app settings (secrets live in .env only)."""
+    __tablename__ = "settings"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class Consent(Base):
+    """Consent record for any real person's likeness used as input to AI generation."""
+    __tablename__ = "consents"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    project_id: Mapped[str] = mapped_column(String(16), index=True)
+    subject: Mapped[str] = mapped_column(String(200))
+    statement: Mapped[str] = mapped_column(Text)
+
+
+DEFAULT_SETTINGS = {
+    "monthly_budget_inr": 1000.0,
+    "usd_inr": 88.0,  # used to convert Higgsfield USD estimates; edit in Settings
+    "automation_enabled": False,
+    "automation_time": "09:00",  # Asia/Kolkata
+    "automation_last_run": "",
+}
+
+
+def get_setting(key: str):
+    with SessionLocal() as s:
+        row = s.get(Setting, key)
+        return row.value.get("v") if row else DEFAULT_SETTINGS.get(key)
+
+
+def all_settings() -> dict:
+    return {k: get_setting(k) for k in DEFAULT_SETTINGS}
+
+
+def set_setting(key: str, value) -> None:
+    with SessionLocal() as s:
+        row = s.get(Setting, key)
+        if row:
+            row.value = {"v": value}
+        else:
+            s.add(Setting(key=key, value={"v": value}))
+        s.commit()
+
+
 engine = None
 SessionLocal = None
 
