@@ -59,7 +59,12 @@ async def local_only(request: Request, call_next):
         o = re.sub(r"^https?://", "", origin).rsplit(":", 1)[0]
         if o not in LOCAL_HOSTS:
             return JSONResponse({"detail": "Cross-site request blocked."}, status_code=403)
-    return await call_next(request)
+    response = await call_next(request)
+    p = request.url.path
+    if p == "/" or p.startswith("/static/") or p.startswith("/review/"):
+        # always check for a newer page/script, so an update is used right away (unchanged files: quick 304)
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 def _project(s, pid: str) -> Project:

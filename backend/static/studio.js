@@ -447,7 +447,7 @@ function wireUpload(){
   $('#upForm').addEventListener('submit', e => {
     e.preventDefault(); if (!upFile) return;
     const fd = new FormData(); fd.append('file', upFile); fd.append('brand', $('#upBrand').value); fd.append('title', $('#upTitle').value.trim());
-    fd.append('settings', JSON.stringify({remove_fillers: $('#optFillers').checked, remove_pauses: $('#optPauses').checked, punch_in: $('#optZoom').checked, captions: $('#optCaps').checked, end_card: $('#optCard').checked, denoise: $('#optDenoise').value, motion: $('#optMotion').checked, sfx: $('#optSfx').checked, founder_name: $('#upFounder').value.trim()}));
+    fd.append('settings', JSON.stringify({remove_fillers: $('#optFillers').checked, remove_pauses: $('#optPauses').checked, punch_in: $('#optZoom').checked, captions: $('#optCaps').checked, end_card: $('#optCard').checked, denoise: $('#optDenoise').value, motion: $('#optMotion').checked, sfx: $('#optSfx').checked, founder_name: (($('#upFounder') || {}).value || '').trim()}));
     const xhr = new XMLHttpRequest(); xhr.open('POST', '/api/projects');
     $('#upBarWrap').hidden = false; $('#upGo').disabled = true; $('#upErr').hidden = true;
     xhr.upload.onprogress = ev => { if (ev.lengthComputable) setBar($('#upBar'), ev.loaded/ev.total*100); };

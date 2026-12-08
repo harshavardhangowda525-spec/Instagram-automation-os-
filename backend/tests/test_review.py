@@ -315,3 +315,12 @@ def test_voice_key_wins_and_hint_hides_key(monkeypatch):
     assert h["from"] == "SARVAM_VOICE_API_KEY" and h["shows"] == "wk_v…ef" and "voice_key" not in json.dumps(h)
     got, _ = sarvam.parse_block("Voice agents API key: wk_1234567890")
     assert got["SARVAM_API_KEY"] == "wk_1234567890"
+
+
+def test_pages_and_scripts_are_never_stale(world):
+    from fastapi.testclient import TestClient
+
+    from backend.app import main
+    c = TestClient(main.app, base_url="http://127.0.0.1:8420")
+    for path in ("/", "/static/studio.js", "/static/modules.js", f"/review/{world}"):
+        assert c.get(path).headers.get("cache-control") == "no-cache", path
