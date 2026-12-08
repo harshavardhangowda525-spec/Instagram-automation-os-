@@ -315,6 +315,11 @@ const H = {
     if (warns.length) log(`Caption lint notes: ${esc(warns.join(', '))}`, 'warn');
     if (!fast){ toast(`Downloading your MP4 now (check your browser's Downloads). A copy of everything is also saved in<br><span class="mono">${esc(d.dir)}</span>`); await flyToQueue(); }
   },
+  async review(d){
+    const how = {app: 'opened in its own window', browser: 'opened in your browser', off: 'popup is off in Settings', failed: "couldn't open a window"}[d.popup] || '';
+    const at = d.next_call_at ? new Date(d.next_call_at).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : '';
+    log(`Review alert ${esc(how)} · <a href="/review/${sel.id}" target="_blank" rel="noopener">open review</a>${at ? ` · phone call at ${esc(at)} if unanswered` : ''}`, 'ok');
+  },
   async failed(d){ setStatus('Edit failed', 'wait'); say('stopped'); log(`Failed: ${esc(d.error)}`, 'warn'); if (!fast) toast(`<b>Edit failed.</b> ${esc(d.error).slice(0, 300)}`); },
   async retrying(d){ log(`Attempt ${d.attempt}/${d.max_attempts} failed, retrying: ${esc(d.error).slice(0, 200)}`, 'warn'); },
   async cancelled(d){ setStatus('Cancelled', 'wait'); log(esc(d.message || 'Cancelled'), 'warn'); },

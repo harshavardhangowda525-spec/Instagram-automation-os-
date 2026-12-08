@@ -308,6 +308,29 @@
         </section>
       </div>
       <div class="col">
+        <section class="panel" id="tAlertP">
+          <div class="ph"><h3>Review alerts</h3><span class="sub">popup now, phone call if you're away</span><div class="right"><span class="tag" id="tAlertTag">—</span></div></div>
+          <form class="form" id="tAlertForm" autocomplete="off">
+            <p class="hint">When an edit is ready, a window pops up with the video. No answer in the set minutes and the Sarvam voice agent calls you. Answer by voice: "approve it", "reject it", "make the captions bigger", "call me in 30 minutes". Keys are stored in your local .env and never shown again.</p>
+            <label><input type="checkbox" id="tPopup"> Pop up the review window when an edit is ready</label>
+            <div class="form row2" style="padding:0">
+              <label class="field grow">Your phone (with country code)<input type="text" inputmode="tel" id="tPhone" placeholder="+91…" autocomplete="off"></label>
+              <label class="field grow">Your name (said on the call)<input type="text" id="tMyName" maxlength="40"></label>
+              <label class="field">Call after (min)<input type="number" id="tAfter" min="1" max="240" step="1"></label>
+              <label class="field">Quiet hours<input type="text" id="tQuiet" placeholder="23:00-08:00"></label>
+              <label class="field">Max calls<input type="number" id="tMax" min="1" max="6"></label>
+            </div>
+            <label class="field">Sarvam API key<input type="password" id="tSvKey" autocomplete="off" spellcheck="false" placeholder="leave empty to keep the saved key"></label>
+            <label class="field">Webhook secret (optional)<input type="password" id="tSvSecret" autocomplete="off" spellcheck="false" placeholder="leave empty to keep it"></label>
+            <div class="form row2" style="padding:0" id="tSvIds"></div>
+            <details><summary class="hint">Advanced</summary>
+              <label class="field">API key header<input type="text" id="tSvHeader" placeholder="api-subscription-key"></label>
+              <label class="field">Public webhook link (only if you don't use cloudflared)<input type="text" id="tSvUrl" placeholder="https://…"></label>
+            </details>
+            <div class="kv" id="tAlertState" style="padding:0"></div>
+            <div class="acts3"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="tTestCall">Test call</button><button class="btn" type="button" id="tSvClear">Remove keys</button></div>
+          </form>
+        </section>
         <section class="panel" id="tClaudeP">
           <div class="ph"><h3>Claude on this computer</h3><div class="right"><span class="tag" id="tClaudeTag">—</span></div></div>
           <div class="kv" id="tClaude"></div>

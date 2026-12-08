@@ -1,0 +1,235 @@
+"""Phone calls through a Sarvam voice agent (Instant Outbound), used when an edit waits for review.
+
+What is known about the API (docs.sarvam.ai could not be read from the build machine; the shape
+below follows a working integration and can be adjusted from .env without code changes):
+
+  POST {SARVAM_API_BASE}/outbounds/v1/orgs/{org}/workspaces/{workspace}/outbounds
+  {"app_config": {"app_id", "app_version", "connection_config": {"connection_id", "agent_phone_number"},
+                  "agent_variables": {...}},
+   "user_config": {"user_phone_number": "+91..."},
+   "webhook_config": {"url": ..., "metadata": {...}}}
+  -> {"attempt_id": ...}
+
+After the call Sarvam POSTs a report to the webhook URL: the agent's output variables
+(final_agent_variables) and the transcript. The API key header name is SARVAM_AUTH_HEADER
+(default api-subscription-key). Secrets are read from the environment / local .env only.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import urllib.error
+import urllib.request
+
+from . import config
+
+E164 = re.compile(r"^\+[1-9]\d{7,14}$")
+FIELDS = {  # env name -> label (non-secret ids; shown in Settings)
+    "SARVAM_ORG_ID": "Org id",
+    "SARVAM_WORKSPACE_ID": "Workspace id",
+    "SARVAM_APP_ID": "Agent (app) id",
+    "SARVAM_APP_VERSION": "Agent version",
+    "SARVAM_CONNECTION_ID": "Connection id",
+    "SARVAM_AGENT_PHONE_NUMBER": "Agent phone number",
+}
+SECRETS = ("SARVAM_API_KEY", "SARVAM_WEBHOOK_SECRET")
+
+
+class SarvamError(RuntimeError):
+    pass
+
+
+def env(name: str, default: str = "") -> str:
+    return os.getenv(name, default).strip()
+
+
+def my_phone() -> str:
+    return env("ICOS_MY_PHONE")
+
+
+def missing() -> list[str]:
+    """What still has to be filled in before a call can be placed (labels, not values)."""
+    out = [label for k, label in FIELDS.items() if not env(k)]
+    if not env("SARVAM_API_KEY"):
+        out.insert(0, "API key")
+    if not E164.match(my_phone()):
+        out.append("Your phone number (+91…)")
+    if env("SARVAM_APP_VERSION") and not env("SARVAM_APP_VERSION").isdigit():
+        out.append("Agent version must be a number")
+    return out
+
+
+def ready() -> bool:
+    return not missing()
+
+
+def _webhook_key() -> bytes:
+    key = env("SARVAM_WEBHOOK_SECRET") or env("ICOS_WEBHOOK_KEY")
+    if not key:  # made once per computer, kept in the local .env
+        key = secrets.token_urlsafe(32)
+        config.write_env({"ICOS_WEBHOOK_KEY": key})
+    return key.encode()
+
+
+def token(call_id: str) -> str:
+    return hmac.new(_webhook_key(), call_id.encode(), hashlib.sha256).hexdigest()[:40]
+
+
+def check_token(call_id: str, tok: str) -> bool:
+    return bool(call_id and tok) and hmac.compare_digest(token(call_id), tok)
+
+
+def check_signature(raw: bytes, sig: str | None) -> bool:
+    """Optional body signature (only if Sarvam sends one). Missing header = rely on the URL token."""
+    if not sig or not env("SARVAM_WEBHOOK_SECRET"):
+        return True
+    want = hmac.new(env("SARVAM_WEBHOOK_SECRET").encode(), raw, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(want, sig.split("=", 1)[-1].strip().lower())
+
+
+def place_call(call_id: str, webhook_url: str, variables: dict, phone: str | None = None,
+               timeout: float = 20) -> dict:
+    """Starts one outbound call. Returns {"attempt_id": ...}. Raises SarvamError with a readable reason."""
+    if missing():
+        raise SarvamError("Calling isn't set up yet. Missing: " + ", ".join(missing()))
+    phone = phone or my_phone()
+    base = env("SARVAM_API_BASE", "https://apps.sarvam.ai/api").rstrip("/")
+    url = f"{base}/outbounds/v1/orgs/{env('SARVAM_ORG_ID')}/workspaces/{env('SARVAM_WORKSPACE_ID')}/outbounds"
+    body = {
+        "app_config": {
+            "app_id": env("SARVAM_APP_ID"),
+            "app_version": int(env("SARVAM_APP_VERSION")),
+            "connection_config": {"connection_id": env("SARVAM_CONNECTION_ID"),
+                                  "agent_phone_number": env("SARVAM_AGENT_PHONE_NUMBER")},
+            "agent_variables": {k: str(v) for k, v in variables.items()},
+        },
+        "user_config": {"user_phone_number": phone},
+        "webhook_config": {"url": webhook_url, "metadata": {"call_id": call_id}},
+    }
+    header = env("SARVAM_AUTH_HEADER", "api-subscription-key")
+    key = env("SARVAM_API_KEY")
+    if header.lower() == "authorization" and not key.lower().startswith("bearer "):
+        key = f"Bearer {key}"
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Accept": "application/json",
+                                          header: key})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:400].decode("utf-8", "replace")
+        hint = {401: " (check the API key)", 403: " (check the API key and org/workspace ids)",
+                404: " (check the org, workspace and agent ids)"}.get(e.code, "")
+        raise SarvamError(f"Sarvam refused the call: HTTP {e.code}{hint}. {detail}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise SarvamError(f"Couldn't reach Sarvam: {e}") from None
+    attempt = data.get("attempt_id") or data.get("interaction_id") or data.get("id")
+    if not attempt and isinstance(data.get("data"), dict):
+        attempt = data["data"].get("attempt_id") or data["data"].get("id")
+    return {"attempt_id": str(attempt or ""), "raw_keys": sorted(data)[:12]}
+
+
+# ------------------------------------------------------------------ reading the call report
+VAR_KEYS = ("final_agent_variables", "output_variables", "extracted_variables", "agent_variables")
+TRANSCRIPT_KEYS = ("interaction_transcript", "transcript", "conversation", "messages")
+USER_ROLES = {"user", "human", "customer", "caller", "callee"}
+
+
+def _find(obj, keys, depth=0):
+    if not isinstance(obj, dict) or depth > 3:
+        return None
+    for k in keys:
+        if obj.get(k):
+            return obj[k]
+    for v in obj.values():
+        got = _find(v, keys, depth + 1)
+        if got:
+            return got
+    return None
+
+
+def _user_text(tr) -> str:
+    if isinstance(tr, str):
+        return tr
+    if not isinstance(tr, list):
+        return ""
+    lines, roles_seen = [], False
+    for t in tr:
+        if not isinstance(t, dict):
+            continue
+        role = str(t.get("role") or t.get("speaker") or t.get("type") or "").lower()
+        text = t.get("text") or t.get("content") or t.get("message") or t.get("transcript") or ""
+        if role:
+            roles_seen = True
+        if not role or role in USER_ROLES:
+            lines.append(str(text))
+    if not lines and not roles_seen:
+        return ""
+    return " \n".join(lines)
+
+
+def read_report(payload: dict) -> dict:
+    """{"call_id", "connected", "vars", "said"} from whatever Sarvam posted."""
+    meta = _find(payload, ("metadata",)) or {}
+    vars_ = _find(payload, VAR_KEYS) or {}
+    said = _user_text(_find(payload, TRANSCRIPT_KEYS))
+    vars_ = vars_ if isinstance(vars_, dict) else {}
+    return {"call_id": str(meta.get("call_id", "")) if isinstance(meta, dict) else "",
+            "connected": bool(said.strip() or vars_.get("decision")), "vars": vars_, "said": said}
+
+
+LATER = re.compile(r"\b(call (me )?(back|again|later)|in (\d+|ten|fifteen|twenty|thirty|an?) (min|minutes|hour)|"
+                   r"not now|busy right now|later)\b", re.I)
+DESK = re.compile(r"\b(on|at) (my|the) (computer|laptop|desk|pc)\b|\bcheck (it )?myself\b", re.I)
+REJECT = re.compile(r"\b(reject(ed)?|don'?t post|do not post|scrap it|bin it|delete it|throw it|cancel it|"
+                    r"not good|i don'?t like it)\b", re.I)
+APPROVE = re.compile(r"\b(approve[ds]?|approved|looks good|look good|go ahead|post it|ship it|perfect|"
+                     r"all good|it'?s good|good to go|yes,? (please|post))\b", re.I)
+NEGATED = re.compile(r"\b(don'?t|do not|not) (approve|post)\b", re.I)
+WORD_NUM = {"ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "a": 60, "an": 60}
+
+
+def classify(said: str, vars_: dict | None = None) -> dict:
+    """Turns the call into a decision: approve | reject | changes | later | desk | unclear.
+    The agent's own `decision` variable wins when it gives one; otherwise the words are read."""
+    from .review import tweaks_from  # local import: review imports this module
+    vars_ = vars_ or {}
+    d = str(vars_.get("decision") or vars_.get("review_decision") or "").strip().lower()
+    changes = str(vars_.get("changes") or vars_.get("change_request") or vars_.get("tweaks") or "").strip()
+    alias = {"approved": "approve", "yes": "approve", "rejected": "reject", "no": "reject",
+             "change": "changes", "tweak": "changes", "tweaks": "changes", "call_later": "later",
+             "callback": "later", "snooze": "later", "computer": "desk"}
+    d = alias.get(d, d)
+    minutes = 30
+    m = re.search(r"\b(\d{1,3}|ten|fifteen|twenty|thirty|an?)\s*(min|minutes|hour|hours)\b", said or "", re.I)
+    if m:
+        n = m.group(1).lower()
+        minutes = int(n) if n.isdigit() else WORD_NUM.get(n, 30)
+        if m.group(2).lower().startswith("hour") and n.isdigit():
+            minutes = int(n) * 60
+    minutes = max(5, min(minutes, 240))
+    if d in ("approve", "reject", "later", "desk"):
+        return {"decision": d, "changes": changes, "minutes": minutes}
+    if d == "changes" and changes:
+        return {"decision": "changes", "changes": changes, "minutes": minutes}
+    text = " ".join(x for x in (said or "", changes) if x)
+    if not text.strip():
+        return {"decision": "unclear", "changes": "", "minutes": minutes}
+    wants_change = bool(tweaks_from(text, [])[0])
+    if NEGATED.search(text) or REJECT.search(text):
+        return {"decision": "reject", "changes": "", "minutes": minutes}
+    if wants_change:
+        return {"decision": "changes", "changes": changes or text.strip()[:500], "minutes": minutes}
+    if LATER.search(text):
+        return {"decision": "later", "changes": "", "minutes": minutes}
+    if DESK.search(text):
+        return {"decision": "desk", "changes": "", "minutes": minutes}
+    if APPROVE.search(text):
+        return {"decision": "approve", "changes": "", "minutes": minutes}
+    if d == "changes":
+        return {"decision": "changes", "changes": text.strip()[:500], "minutes": minutes}
+    return {"decision": "unclear", "changes": "", "minutes": minutes}

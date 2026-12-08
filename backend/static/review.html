@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edit ready for review · Infinity</title>
+<style>
+:root{--a:#3F82FF;--b:#7C3AED;--c:#22D3EE;--d:#EC4899;--ok:#4ade80;--bad:#f87171;--txt:#eef4ff;--mut:#94a3b8;
+  --font:Inter,"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;--disp:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif;--mono:"Cascadia Code",Consolas,"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#04060f;color:var(--txt);font-family:var(--font);overflow:hidden}
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes spin{to{--ang:360deg}}
+@keyframes b1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(160px,100px) scale(1.25)}}
+@keyframes b2{0%,100%{transform:translate(0,0) scale(1.1)}50%{transform:translate(-180px,-70px) scale(.9)}}
+@keyframes b3{0%,100%{transform:translate(0,0)}50%{transform:translate(90px,-140px) scale(1.2)}}
+@keyframes floor{to{background-position:0 80px}}
+@keyframes up{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-900px);opacity:0}}
+@keyframes sheen{0%,60%{transform:translateX(-120%) skewX(-20deg)}100%{transform:translateX(260%) skewX(-20deg)}}
+@keyframes glare{0%,100%{transform:translateX(-60%) rotate(25deg)}50%{transform:translateX(60%) rotate(25deg)}}
+@keyframes ring{0%{transform:scale(.8);opacity:.8}100%{transform:scale(2.4);opacity:0}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.04);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes rise{from{transform:translateY(24px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes eq{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+@keyframes scan{0%{transform:translateY(-130%)}100%{transform:translateY(560%)}}
+@keyframes spinr{to{transform:rotate(360deg)}}
+.bg{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%}
+.floor{position:absolute;left:-10%;right:-10%;bottom:-120px;height:360px;transform:perspective(500px) rotateX(62deg);transform-origin:bottom;
+  background-image:linear-gradient(rgba(143,211,255,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(143,211,255,.35) 1px,transparent 1px);
+  background-size:80px 80px;animation:floor 2.4s linear infinite;-webkit-mask-image:linear-gradient(transparent,#000 60%);mask-image:linear-gradient(transparent,#000 60%);opacity:.5}
+.dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.18) 1px,transparent 1.4px);background-size:26px 26px;
+  -webkit-mask-image:radial-gradient(circle at 30% 30%,#000,transparent 70%);mask-image:radial-gradient(circle at 30% 30%,#000,transparent 70%)}
+.pt{position:absolute;bottom:-20px;width:4px;height:4px;border-radius:50%;background:#bfe6ff;box-shadow:0 0 12px #8FD3FF;animation:up linear infinite}
+.grain{position:absolute;inset:0;width:100%;height:100%;opacity:.25;mix-blend-mode:overlay}
+.glass{background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.03));backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18)}
+.holo{background:conic-gradient(from var(--ang),var(--a),var(--b),var(--c),var(--d),var(--a));animation:spin 5s linear infinite}
+.wrap{position:relative;height:100%;display:flex;align-items:center;justify-content:center;padding:22px}
+.card{position:relative;width:100%;max-width:920px;max-height:100%;animation:rise .6s cubic-bezier(.2,.9,.3,1.2) both}
+.card>.halo{position:absolute;inset:-2px;border-radius:32px;filter:blur(16px);opacity:.55}
+.card>.edge{position:absolute;inset:-1.5px;border-radius:31px}
+.inner{position:relative;border-radius:30px;background:rgba(8,12,28,.74);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);
+  overflow:hidden;display:flex;gap:30px;padding:26px;max-height:calc(100vh - 44px)}
+.inner:before{content:"";position:absolute;inset:0;background:radial-gradient(600px 300px at 80% 0%,rgba(124,58,237,.25),transparent),radial-gradient(500px 300px at 0% 100%,rgba(34,211,238,.15),transparent);pointer-events:none}
+.inner:after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)}
+.phone{position:relative;flex-shrink:0;height:min(720px,calc(100vh - 96px));aspect-ratio:330/660;border-radius:50px;padding:4px;
+  background:conic-gradient(from 210deg,#6b7280,#f1f5f9,#64748b,#cbd5e1,#475569,#e2e8f0,#6b7280);box-shadow:0 30px 60px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.phone .bezel{position:relative;width:100%;height:100%;border-radius:46px;padding:8px;background:#05070d}
+.screen{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#000}
+.screen video{width:100%;height:100%;object-fit:cover;display:block}
+.island{position:absolute;left:50%;top:10px;width:90px;height:24px;margin-left:-45px;border-radius:20px;background:#000;z-index:3}
+.scanl{position:absolute;left:0;right:0;height:110px;background:linear-gradient(180deg,transparent,rgba(143,211,255,.14),transparent);animation:scan 3.4s linear infinite;pointer-events:none}
+.glr{position:absolute;left:-40%;top:-20%;width:40%;height:140%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.1),transparent);animation:glare 7s ease-in-out infinite;pointer-events:none}
+.play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);border:0;cursor:pointer;color:#fff}
+.play span{width:74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.4)}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#cbd5e1;font-size:14px;text-align:center;padding:20px}
+.spinner{width:42px;height:42px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#8FD3FF;animation:spinr 1s linear infinite}
+.side{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;overflow:auto;padding-right:2px}
+.live{position:relative;display:inline-flex;align-items:center;gap:9px;padding:7px 13px 7px 11px;border-radius:99px;background:rgba(34,197,94,.12);border:1px solid rgba(134,239,172,.4);font:700 12px var(--font);letter-spacing:.3px}
+.live i{position:relative;width:10px;height:10px}.live i:before,.live i:after{content:"";position:absolute;inset:0;border-radius:50%;background:#22C55E}.live i:before{animation:ring 1.4s infinite}
+.live.warn{background:rgba(245,158,11,.12);border-color:rgba(253,224,71,.4)}.live.warn i:before,.live.warn i:after{background:#f59e0b}
+.live.bad{background:rgba(239,68,68,.12);border-color:rgba(252,165,165,.4)}.live.bad i:before,.live.bad i:after{background:#ef4444}
+.mono{font-family:var(--mono)}
+.kick{margin:0 0 6px;font:600 13px var(--font);color:#a5b4fc}
+h1{margin:0;font:700 32px/1.08 var(--disp);letter-spacing:-.6px;background:linear-gradient(100deg,#fff 20%,#c4d6ff 55%,#8FD3FF 75%,#d8b4fe);-webkit-background-clip:text;background-clip:text;color:transparent;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border-radius:18px;padding:12px 14px;min-height:72px}
+.lab{font:500 10px var(--mono);color:var(--mut);letter-spacing:1px;text-transform:uppercase}
+.big{font:800 21px var(--font);margin-top:3px}
+.qa{display:flex;align-items:center;gap:12px}
+.donut{position:relative;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.donut b{width:36px;height:36px;border-radius:50%;background:#0b1224;display:flex;align-items:center;justify-content:center;font:800 12px var(--font)}
+.eq{display:flex;gap:3px;align-items:flex-end;height:24px;margin-top:6px}.eq span{width:5px;height:24px;border-radius:3px;transform-origin:bottom;animation:eq .9s infinite}
+.hook{font:500 14px/1.45 var(--font);color:#e2e8f0;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.btn{position:relative;overflow:hidden;min-height:52px;border-radius:16px;font:800 15px var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;padding:0 18px;color:#fff;border:1px solid rgba(255,255,255,.16)}
+.btn:focus-visible,.chip:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid #8FD3FF;outline-offset:2px}
+.btn:disabled{opacity:.55;cursor:progress}
+.btn.primary{border:0;background:linear-gradient(100deg,var(--a),var(--b) 60%,var(--c));box-shadow:0 12px 40px rgba(124,58,237,.5),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.primary:before{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent);animation:sheen 3s ease-in-out infinite}
+.btn.danger{border:0;background:linear-gradient(100deg,#be123c,#9f1239)}
+.btn.ghost{color:#cbd5e1}
+.btn.redline{color:#fecaca;border-color:rgba(248,113,113,.4)}
+.btn:hover{filter:brightness(1.12)}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.stack{display:flex;flex-direction:column;gap:10px;animation:pop .35s both}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:600 13px var(--font);padding:8px 12px;border-radius:99px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#eef4ff;cursor:pointer}
+.chip[aria-pressed=true]{background:linear-gradient(100deg,rgba(63,130,255,.5),rgba(124,58,237,.5));border-color:#a5b4fc}
+textarea,input[type=text]{width:100%;resize:none;border-radius:14px;color:#fff;font:400 14px var(--font);padding:10px 12px}
+textarea::placeholder,input::placeholder{color:#8b97b0}
+.done{display:flex;align-items:center;gap:16px;padding:16px;border-radius:18px;animation:pop .4s both}
+.done.ok{border-color:rgba(134,239,172,.45)}.done.bad{border-color:rgba(248,113,113,.45)}.done.work{border-color:rgba(165,180,252,.5)}
+.done .t{font:800 18px var(--font)}.done .s{font:400 14px/1.4 var(--font);color:#cbd5e1;margin-top:4px}
+.call{margin-top:auto;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:18px}
+.call .t{font:700 14px var(--font)}.call .s{font:400 12px/1.4 var(--font);color:var(--mut);margin-top:3px}
+.err{color:#fecaca;font-size:13px}
+.lnk{background:none;border:0;color:#8FD3FF;font:600 12px var(--font);cursor:pointer;padding:0;text-decoration:underline}
+@media (max-width:760px){.inner{flex-direction:column;overflow:auto}.phone{height:auto;width:min(300px,80vw);align-self:center}.side{overflow:visible}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true">
+  <div class="blob" style="left:-150px;top:-250px;width:700px;height:700px;background:#3F82FF;filter:blur(120px);opacity:.5;animation:b1 16s ease-in-out infinite"></div>
+  <div class="blob" style="right:-200px;top:60px;width:640px;height:640px;background:#7C3AED;filter:blur(130px);opacity:.45;animation:b2 19s ease-in-out infinite"></div>
+  <div class="blob" style="left:30%;bottom:-320px;width:620px;height:620px;background:#22D3EE;filter:blur(130px);opacity:.3;animation:b3 14s ease-in-out infinite"></div>
+  <div class="blob" style="right:12%;bottom:-200px;width:400px;height:400px;background:#EC4899;filter:blur(120px);opacity:.25;animation:b1 22s ease-in-out infinite reverse"></div>
+  <div class="floor"></div><div class="dots"></div>
+  <span class="pt" style="left:8%;animation-duration:9s"></span><span class="pt" style="left:21%;animation-duration:12s;animation-delay:2s"></span>
+  <span class="pt" style="left:37%;animation-duration:10s;animation-delay:4s"></span><span class="pt" style="left:56%;animation-duration:13s;animation-delay:1s"></span>
+  <span class="pt" style="left:72%;animation-duration:11s;animation-delay:3s"></span><span class="pt" style="left:89%;animation-duration:9.5s;animation-delay:5s"></span>
+  <svg class="grain"><filter id="nz"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#nz)"/></svg>
+</div>
+
+<main class="wrap">
+  <div class="card">
+    <div class="holo halo"></div><div class="holo edge"></div>
+    <div class="inner">
+      <div class="phone"><div class="bezel"><div class="screen" id="screen">
+        <div class="island"></div>
+        <video id="vid" playsinline loop preload="auto" hidden></video>
+        <button class="play" id="play" type="button" hidden aria-label="Play with sound"><span><svg width="28" height="28" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span></button>
+        <div class="empty" id="empty"><div class="spinner"></div><div id="emptyTxt">Loading the edit…</div></div>
+        <div class="scanl"></div><div class="glr"></div>
+      </div></div></div>
+
+      <section class="side" aria-live="polite">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="live" id="pill"><i></i><span id="pillTxt">Ready for review</span></span>
+          <span class="mono" id="clock" style="margin-left:auto;font-size:12px;color:#8b97b0"></span>
+        </div>
+        <div>
+          <p class="kick" id="kick">Founder Edit</p>
+          <h1 id="title">…</h1>
+        </div>
+        <div class="tiles">
+          <div class="glass tile qa"><div class="donut" id="donut"><b id="qaN">–</b></div><div><div class="lab">Quality checks</div><div style="font:700 14px var(--font);margin-top:3px" id="qaTxt">–</div></div></div>
+          <div class="glass tile"><div class="lab">Length</div><div class="big" id="len">–</div></div>
+          <div class="glass tile"><div class="lab">Cut out</div><div class="big" id="cut">–</div></div>
+          <div class="glass tile"><div class="lab">Motion graphics</div><div class="eq" aria-hidden="true">
+            <span style="background:#3F82FF"></span><span style="background:#7C3AED;animation-delay:.15s"></span><span style="background:#22D3EE;animation-delay:.3s"></span>
+            <span style="background:#EC4899;animation-delay:.45s"></span><span style="background:#8FD3FF;animation-delay:.6s"></span><span style="background:#a78bfa;animation-delay:.75s"></span></div></div>
+        </div>
+        <div class="glass tile" id="hookTile" hidden><div class="lab">Opens with</div><div class="hook" id="hook"></div></div>
+
+        <div id="panel"></div>
+        <div class="err" id="err" role="alert" hidden></div>
+
+        <div class="glass call" id="call">
+          <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true" style="filter:drop-shadow(0 0 8px #8FD3FF);flex-shrink:0">
+            <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="4"/>
+            <circle id="ring" cx="24" cy="24" r="20" fill="none" stroke="#8FD3FF" stroke-width="4" stroke-linecap="round" stroke-dasharray="126" stroke-dashoffset="0" transform="rotate(-90 24 24)"/>
+            <path d="M19 17.5c.6 3.6 3.9 8 7.6 9.5l1.6-1.6c.3-.3.7-.4 1-.2 1 .4 2 .6 3.1.6.5 0 .8.4.8.8v2.6c0 .5-.4.8-.8.8C24.6 30 18 23.4 18 15.6c0-.5.4-.8.8-.8h2.6c.5 0 .8.4.8.8 0 1.1.2 2.1.6 3.1.1.4 0 .8-.2 1z" fill="#8FD3FF" transform="translate(-1 1)"/>
+          </svg>
+          <div style="flex:1;min-width:0"><div class="t" id="callT">–</div><div class="s" id="callS"></div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+const pid = location.pathname.split('/').filter(Boolean).pop();
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+let S = null, mode = 'ask', picked = new Set(), reasons = new Set(), chimed = false, shownRound = 0, busy = false;
+
+async function api(path, opts){
+  const r = await fetch(path, opts); const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || ('HTTP ' + r.status)); return j;
+}
+function chime(){
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)(); const t = ac.currentTime;
+    [[880, 0], [1318.5, .12], [1760, .24]].forEach(([f, d]) => {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.18, t + d + .02); g.gain.exponentialRampToValueAtTime(.001, t + d + 1.1);
+      o.connect(g).connect(ac.destination); o.start(t + d); o.stop(t + d + 1.2);
+    });
+  } catch (e) {}
+}
+const fmtLen = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '–';
+const when = iso => iso ? new Date(iso).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : '';
+
+function setVideo(){
+  const v = $('#vid');
+  if (!S.video || !S.review || ['rework'].includes(S.review.status)) {
+    v.hidden = true; $('#play').hidden = true; $('#empty').hidden = false;
+    $('#emptyTxt').textContent = S.review && S.review.status === 'rework' ? 'Re-editing with your changes…' : 'Loading the edit…';
+    return;
+  }
+  const round = S.review.round || 1;
+  if (round === shownRound) return;
+  shownRound = round; $('#empty').hidden = true; v.hidden = false;
+  v.src = S.video + '?r=' + round; v.muted = false;
+  v.play().catch(() => { v.muted = true; v.play().catch(() => {}); $('#play').hidden = false; });
+}
+$('#play').addEventListener('click', () => { const v = $('#vid'); v.muted = false; v.currentTime = 0; v.play(); $('#play').hidden = true; });
+$('#vid').addEventListener('click', () => { const v = $('#vid'); if (v.muted) { v.muted = false; $('#play').hidden = true; } else v.paused ? v.play() : v.pause(); });
+
+function chipsHTML(map, set){
+  return Object.entries(map).map(([k, label]) => `<button type="button" class="chip" data-k="${esc(k)}" aria-pressed="${set.has(k)}">${esc(label)}</button>`).join('');
+}
+const REASONS = {take: 'Bad take', topic: 'Wrong topic', busy: 'Too busy', audio: 'Audio issue'};
+const SHOWN_CHIPS = ['bigger_captions', 'smaller_captions', 'less_motion', 'less_zoom', 'no_sfx', 'no_end_card', 'keep_pauses', 'lighter_denoise'];
+
+function panel(){
+  const rv = S.review || {}; const st = rv.status; const p = $('#panel');
+  const done = (cls, icon, t, s, extra = '') => `<div class="glass done ${cls}">${icon}<div><div class="t">${esc(t)}</div><div class="s">${s}</div></div></div>${extra}`;
+  const tick = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#86efac" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7 12l3.5 3.5L17 9" stroke-dasharray="20" stroke-dashoffset="20" style="animation:draw .5s .2s forwards"/></svg>';
+  const cross = '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fca5a5" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>';
+  const spin = '<div class="spinner" style="flex-shrink:0"></div>';
+  const by = rv.via === 'phone' ? ' on the phone' : '';
+  const undo = '<button class="lnk" type="button" data-act="reopen">Change my answer</button>';
+  if (st === 'approved') return p.innerHTML = done('ok', tick, 'Approved' + by, 'Saved in your export folder and downloaded. Ready for you to post. Nothing was posted automatically.', undo);
+  if (st === 'rejected') return p.innerHTML = done('bad', cross, 'Rejected' + by, 'Nothing was posted or deleted. The files stay in the export folder.' + (rv.notes ? `<br>Reason: ${esc(rv.notes)}` : ''), undo);
+  if (st === 'rework') return p.innerHTML = done('work', spin, 'Re-editing now' + by, `Changes: ${esc((rv.applied || []).join(', ') || rv.changes)}. You'll get a new alert when the new version is ready.`);
+  if (st === 'changes') return p.innerHTML = done('work', tick, 'Your note is saved' + by, `“${esc(rv.notes || rv.changes)}”<br>None of this is something Infinity can change by itself yet, so nothing was re-edited. Open the studio to adjust it.`, undo);
+  if (mode === 'tweak') {
+    p.innerHTML = `<div class="stack"><label for="tw" style="font:700 14px var(--font)">What should change?</label>
+      <div class="chips" id="chips">${chipsHTML(Object.fromEntries(SHOWN_CHIPS.map(k => [k, S.chips[k]])), picked)}<button type="button" class="chip" data-k="hook" aria-pressed="${picked.has('hook')}">Change the hook</button></div>
+      <input type="text" class="glass" id="hookIn" placeholder="New hook line, e.g. Your clinic is losing patients" maxlength="80" ${picked.has('hook') ? '' : 'hidden'}>
+      <textarea id="tw" rows="2" class="glass" maxlength="1000" placeholder="Or type it: e.g. make the captions bigger and remove the sound effects"></textarea>
+      <div style="display:flex;gap:10px"><button type="button" class="btn glass ghost" data-act="back" style="flex:1">Back</button>
+      <button type="button" class="btn primary" data-act="send" style="flex:2">Re-edit with these changes</button></div></div>`;
+    return;
+  }
+  if (mode === 'deny') {
+    p.innerHTML = `<div class="stack"><p style="margin:0;font:700 14px var(--font)">Why? (optional, helps the next edit)</p>
+      <div class="chips" id="reasons">${chipsHTML(REASONS, reasons)}</div>
+      <div style="display:flex;gap:10px"><button type="button" class="btn glass ghost" data-act="back" style="flex:1">Back</button>
+      <button type="button" class="btn danger" data-act="reject" style="flex:2">Reject this edit</button></div></div>`;
+    return;
+  }
+  p.innerHTML = `<div class="stack" style="gap:12px">
+    <button type="button" class="btn primary" data-act="approve"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Approve</button>
+    <div class="row2"><button type="button" class="btn glass" data-act="tweak">Ask for changes</button>
+    <button type="button" class="btn glass redline" data-act="deny">Reject</button></div></div>`;
+}
+
+function callBox(){
+  const rv = S.review || {}, c = S.calling || {}; const calls = rv.calls || [];
+  const last = calls[calls.length - 1];
+  let t, s = '', frac = 0;
+  if (!rv.status) { t = 'Waiting for the edit'; }
+  else if (rv.status === 'calling') { t = 'Calling your phone now…'; s = 'Answer and just say what you want: approve, reject, or the changes.'; frac = 1; }
+  else if (rv.status === 'parked') { t = 'No more calls for this edit'; s = 'You said you would check it on the computer.'; }
+  else if (rv.status !== 'pending') { t = calls.length ? 'Phone calls done' : 'Phone call cancelled: you answered here'; s = last && last.said ? `On the call: “${esc(last.said.slice(0, 140))}”` : ''; }
+  else if (rv.call_error) { t = c.ready ? 'Phone call problem' : 'Phone calls are not set up'; s = esc(rv.call_error); }
+  else if (rv.next_call_at) {
+    const left = Math.max(0, (new Date(rv.next_call_at) - Date.now()) / 1000);
+    const total = Math.max(60, (c.after_min || 10) * 60);
+    frac = 1 - Math.min(1, left / total);
+    t = left > 0 ? `Calling your phone in ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : 'Calling your phone…';
+    s = `${c.phone ? 'To ' + esc(c.phone) + '. ' : ''}No calls in quiet hours (${esc(c.quiet)}).` + (calls.length ? ` Call ${calls.length + 1} of up to 3.` : '');
+  } else { t = 'No phone call scheduled'; s = calls.length ? 'No answer on the phone. Decide here when you are back.' : ''; }
+  $('#callT').textContent = t; $('#callS').innerHTML = s;
+  $('#ring').setAttribute('stroke-dashoffset', String(Math.round(126 * (1 - frac))));
+  $('#call').hidden = false;
+}
+
+function pill(){
+  const rv = S.review || {}; const el = $('#pill');
+  const m = {approved: ['Approved', ''], rejected: ['Rejected', 'bad'], rework: ['Re-editing', 'warn'], changes: ['Note saved', 'warn'],
+    calling: ['Calling you', 'warn'], parked: ['Ready for review', ''], pending: ['Ready for review', '']}[rv.status] || [S.status === 'failed' ? 'Edit failed' : 'Editing…', S.status === 'failed' ? 'bad' : 'warn'];
+  el.className = 'live ' + m[1]; $('#pillTxt').textContent = m[0] + (rv.round > 1 ? ` · version ${rv.round}` : '');
+}
+
+function render(){
+  document.title = `${S.title} · review`;
+  $('#title').textContent = S.title; $('#kick').textContent = `Founder Edit · ${S.brand}`;
+  const checks = S.checks || []; const ok = checks.filter(c => c.status !== 'fail').length;
+  $('#qaN').textContent = checks.length ? `${ok}/${checks.length}` : '–';
+  $('#qaTxt').textContent = S.qa_passed ? 'All passed' : (checks.length ? 'Needs a look' : '–');
+  $('#donut').style.background = `conic-gradient(${S.qa_passed ? '#4ade80' : '#f59e0b'} 0 ${checks.length ? 100 * ok / checks.length : 0}%,rgba(255,255,255,.1) 0)`;
+  $('#len').textContent = fmtLen(S.duration);
+  const e = S.edit || {}; $('#cut').textContent = e.seconds_saved != null ? `${Math.round(e.seconds_saved)}s` : '–';
+  $('#hookTile').hidden = !S.hook; $('#hook').textContent = S.hook || '';
+  pill(); setVideo(); panel(); callBox();
+}
+
+async function load(){
+  try { S = await api(`/api/projects/${pid}/review`); } catch (e) { $('#emptyTxt').textContent = e.message; return; }
+  const rv = S.review || {};
+  if (rv.status === 'pending' && chimed !== rv.round) { chimed = rv.round; chime(); }
+  if (!busy) render();
+}
+
+async function send(body){
+  busy = true; $('#err').hidden = true;
+  document.querySelectorAll('#panel button').forEach(b => b.disabled = true);
+  try { S.review = await api(`/api/projects/${pid}/review`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); mode = 'ask';
+    if (body.decision === 'approve') { const a = document.createElement('a'); a.href = `/api/projects/${pid}/download`; a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
+  } catch (e) { $('#err').textContent = e.message; $('#err').hidden = false; }
+  busy = false; await load();
+}
+
+$('#panel').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (chip) {
+    const set = chip.closest('#reasons') ? reasons : picked; const k = chip.dataset.k;
+    set.has(k) ? set.delete(k) : set.add(k); chip.setAttribute('aria-pressed', set.has(k));
+    if (k === 'hook') { const h = $('#hookIn'); h.hidden = !set.has(k); if (!h.hidden) h.focus(); }
+    return;
+  }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'approve') return send({decision: 'approve'});
+  if (act === 'tweak' || act === 'deny' || act === 'back') { mode = act === 'back' ? 'ask' : act; panel(); const f = $('#panel textarea, #panel .chip'); f && f.focus(); return; }
+  if (act === 'reject') return send({decision: 'reject', text: [...reasons].map(k => REASONS[k]).join(', ')});
+  if (act === 'reopen') return send({decision: 'later', minutes: 30});
+  if (act === 'send') {
+    let text = $('#tw').value.trim(); const hook = picked.has('hook') && $('#hookIn').value.trim();
+    if (hook) text = `hook "${hook.replace(/["“”]/g, '')}" ` + text;
+    const chips = [...picked].filter(k => k !== 'hook');
+    if (!chips.length && !text) { $('#err').textContent = 'Pick a change or type what you want.'; $('#err').hidden = false; return; }
+    return send({decision: 'changes', chips, text});
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && mode !== 'ask') { mode = 'ask'; panel(); } });
+
+setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); if (S) callBox(); }, 1000);
+setInterval(load, 4000);
+load();
+</script>
+</body>
+</html>

@@ -12,7 +12,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from . import config, media, motion, skills, transcribe
+from . import config, media, motion, review, skills, transcribe
 from . import db
 from .db import Asset, Brand, Project, QualityReport
 
@@ -33,6 +33,9 @@ DEFAULT_SETTINGS = {
     "sfx": True,          # whoosh / pop / hit sound effects under the graphics
     "founder_name": "",   # shown on the name tag; the brand name is used if empty
     "denoise": "strong",  # off | light | strong
+    "caption_scale": 1.0,  # 0.7-1.35, set by "bigger/smaller captions" review tweaks
+    "motion_level": "normal",  # normal | low ("less motion" tweak)
+    "hook_text": "",      # optional hook title override (from a review tweak)
     "whisper_model": None,
 }
 
@@ -373,7 +376,8 @@ def run(ctx) -> None:
     ctx.checkpoint()
     chunks = caption_chunks(tl["words"]) if settings["captions"] else []
     plan = motion.direct(tl["words"], tl["speech_duration"], founder_name=settings.get("founder_name") or "",
-                         brand_name=brand.name, motion=bool(settings.get("motion", True)))
+                         brand_name=brand.name, motion=bool(settings.get("motion", True)),
+                         level=settings.get("motion_level") or "normal", hook_text=settings.get("hook_text") or "")
     specs = motion.zoom_specs(tl["segments"], plan, settings["punch_in"], float(settings["zoom"]))
     for sg, spec in zip(tl["segments"], specs):
         sg["zoom_spec"] = spec
@@ -382,7 +386,8 @@ def run(ctx) -> None:
     n_caps = motion.write_overlay(plan, tl["words"], chunks, tl["speech_duration"],
                                   tl["speech_duration"] + (END_CARD_S if settings["end_card"] else 0), brand,
                                   work / "overlay.ass", captions=bool(settings["captions"]),
-                                  end_card=bool(settings["end_card"]), motion=bool(settings.get("motion", True)))
+                                  end_card=bool(settings["end_card"]), motion=bool(settings.get("motion", True)),
+                                  caption_scale=float(settings.get("caption_scale") or 1.0))
     msum = motion.summary(plan)
     write_srt(chunks, work / "captions.srt")
     total = tl["speech_duration"] + (END_CARD_S if settings["end_card"] else 0)
@@ -474,12 +479,19 @@ def run(ctx) -> None:
     files = sorted(p.name for p in out_dir.iterdir())
     with db.SessionLocal() as s:
         p = s.get(Project, ctx.project_id)
-        p.result = {"export_dir": str(out_dir), "files": files, "duration": total, "qa_passed": passed}
+        keep = {k: v for k, v in (p.result or {}).items() if k == "review"}  # earlier review rounds
+        p.result = {**keep, "export_dir": str(out_dir), "files": files, "duration": total, "qa_passed": passed}
         s.add(Asset(project_id=ctx.project_id, kind="export", path=str(out_dir / "final.mp4"),
                     original_name="final.mp4", size=(out_dir / "final.mp4").stat().st_size))
         s.commit()
     ctx.emit("exported", {"dir": str(out_dir), "files": files, "caption": caption_draft,
                           "caption_lint": [c for c in (lint or {}).get("checks", [])]}, step="export", progress=1.0)
+    try:  # popup on this computer now; a phone call later if nobody answers it
+        rv = review.on_export(ctx.project_id)
+        ctx.emit("review", {"status": rv["status"], "round": rv["round"], "popup": rv.get("popup"),
+                            "next_call_at": rv.get("next_call_at")})
+    except Exception as e:  # noqa: BLE001  (the edit itself is done; never fail it over an alert)
+        ctx.emit("warning", {"message": f"Couldn't open the review alert: {e}"})
 
 
 class QAFailed(RuntimeError):

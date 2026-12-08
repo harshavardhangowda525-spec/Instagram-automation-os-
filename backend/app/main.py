@@ -19,6 +19,8 @@ from .db import Asset, AuditLog, Brand, Job, JobEvent, Project, QualityReport
 from .founder import DEFAULT_SETTINGS
 from .jobs import TERMINAL, cloud_worker, worker
 from .planner import scheduler
+from .review import desk
+from .routes_review import router as review_router
 from .routes_studio import router as studio_router
 from .providers import PROVIDERS
 
@@ -32,7 +34,9 @@ async def lifespan(app: FastAPI):
     worker.start()
     cloud_worker.start()
     scheduler.start()
+    desk.start()
     yield
+    desk.stop()
     scheduler.stop()
     cloud_worker.stop()
     worker.stop()
@@ -40,6 +44,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Infinity Content OS", lifespan=lifespan)
 app.include_router(studio_router)
+app.include_router(review_router)
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 

@@ -106,8 +106,11 @@ class _Zone:
 
 
 def direct(words: list[dict], speech: float, *, founder_name: str = "", brand_name: str = "",
-           motion: bool = True) -> dict:
-    """Decide the effects. `words` are caption words in output time: {"w","s","e"}."""
+           motion: bool = True, level: str = "normal", hook_text: str = "") -> dict:
+    """Decide the effects. `words` are caption words in output time: {"w","s","e"}.
+    level "low" (asked for as "less motion") keeps the hook, points, numbers and name tag but drops
+    icon bursts, uses one impact word at most and marks caption words half as often."""
+    calm = level == "low"
     fx: list[dict] = []
     top, mid = _Zone(), _Zone()
     hide: list[tuple[float, float]] = []      # windows where captions are hidden (they'd clash)
@@ -123,6 +126,8 @@ def direct(words: list[dict], speech: float, *, founder_name: str = "", brand_na
         idx = idx[: (cut + 1) if cut is not None else 9]
         s0, e0 = 0.0, min(max(words[idx[-1]]["e"] + 0.25, 1.4), 3.4)
         text = [clean(words[i]["w"]) for i in idx]
+        if hook_text.strip():   # a hook line asked for in review
+            text = [clean(t) for t in hook_text.split()][:9]
         key = max(range(len(text)), key=lambda k: (norm(text[k]) in IMPACT | POWER, len(norm(text[k]))))
         big = next((t for t in text if norm(t) in SMALL and norm(t) not in {"one", "1"}
                     or re.fullmatch(r"\d{1,2}", norm(t))), None)
@@ -211,7 +216,7 @@ def direct(words: list[dict], speech: float, *, founder_name: str = "", brand_na
     last = -99.0
     n_imp = 0
     for i, w in enumerate(words):
-        if n_imp >= 2 or norm(w["w"]) not in IMPACT or i in used_words:
+        if n_imp >= (1 if calm else 2) or norm(w["w"]) not in IMPACT or i in used_words:
             continue
         s = w["s"]
         if s - last >= 8 and s > 2 and top.free(s, s + 0.9) and mid.free(s, s + 0.9) and s + 1 < speech:
@@ -227,7 +232,7 @@ def direct(words: list[dict], speech: float, *, founder_name: str = "", brand_na
     for i, w in enumerate(words):
         n = norm(w["w"])
         topic = next((t for t, vocab in ICON_TOPICS.items() if n in vocab), None)
-        if topic and w["s"] - last >= 6 and top.free(w["s"], w["s"] + 1.6) and w["s"] > 1:
+        if topic and not calm and w["s"] - last >= 6 and top.free(w["s"], w["s"] + 1.6) and w["s"] > 1:
             fx.append({"kind": "icon", "s": w["s"], "e": w["s"] + 1.6, "icon": topic})
             top.take(w["s"], w["s"] + 1.6)
             last = w["s"]
@@ -237,7 +242,7 @@ def direct(words: list[dict], speech: float, *, founder_name: str = "", brand_na
     last, flip = -99.0, False
     for i, w in enumerate(words):
         n = norm(w["w"])
-        if i in used_words or w["s"] - last < 3.5 or not (n in POWER or n in IMPACT):
+        if i in used_words or w["s"] - last < (7 if calm else 3.5) or not (n in POWER or n in IMPACT):
             continue
         (circles if flip else highlights)[i] = True
         flip, last = not flip, w["s"]
@@ -375,12 +380,12 @@ def _delay(tag: str, ms: int) -> str:
 # ======================================================================= the overlay
 def write_overlay(plan: dict, words: list[dict], chunks: list[dict], speech: float, total: float, brand,
                   path: Path, *, captions: bool = True, end_card: bool = True, motion: bool = True,
-                  founder_name: str = "") -> int:
+                  founder_name: str = "", caption_scale: float = 1.0) -> int:
     """Writes the ASS overlay. Returns the number of caption word events."""
     A = Ass(brand.accent, brand.accent2 or "#8FD3FF", brand.bg)
     n_caps = 0
     if captions:
-        n_caps = _captions(A, words, chunks, plan, speech)
+        n_caps = _captions(A, words, chunks, plan, speech, caption_scale)
     if motion:
         for f in plan["effects"]:
             globals()["_fx_" + f["kind"]](A, f)
@@ -394,7 +399,7 @@ def write_overlay(plan: dict, words: list[dict], chunks: list[dict], speech: flo
     return n_caps
 
 
-def _captions(A: Ass, words, chunks, plan, speech) -> int:
+def _captions(A: Ass, words, chunks, plan, speech, scale: float = 1.0) -> int:
     hidden = plan.get("hide", [])
     hl, cc = plan.get("highlights", {}), plan.get("circles", {})
     index = {id(w): i for i, w in enumerate(words)}
@@ -404,9 +409,9 @@ def _captions(A: Ass, words, chunks, plan, speech) -> int:
         if not ws:
             continue
         texts = [clean(w["w"]).upper() for w in ws]
-        size = CAP_SIZE
+        size = round(CAP_SIZE * min(max(scale, 0.7), 1.35))
         lines = wrap(texts, size, CAP_MAX_W)
-        while len(lines) > 2 and size > 64:
+        while len(lines) > 2 and size > 56:
             size -= 8
             lines = wrap(texts, size, CAP_MAX_W)
         gap = size * 0.36

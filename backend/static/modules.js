@@ -470,12 +470,50 @@ function settingsInit(){
   });
 }
 
+/* ---------- review alerts (popup + Sarvam phone call) ---------- */
+const SV_IDS = {SARVAM_ORG_ID: 'Org id', SARVAM_WORKSPACE_ID: 'Workspace id', SARVAM_APP_ID: 'Agent (app) id', SARVAM_APP_VERSION: 'Agent version', SARVAM_CONNECTION_ID: 'Connection id', SARVAM_AGENT_PHONE_NUMBER: 'Agent phone number'};
+async function alertsRefresh(){
+  try {
+    const a = await I.api('/api/alerts');
+    $('#tAlertTag').textContent = a.ready ? 'Calls ready' : 'Popup only'; $('#tAlertTag').className = 'tag ' + (a.ready ? 'ok' : 'warn');
+    $('#tPopup').checked = a.popup; $('#tAfter').value = a.call_after_min; $('#tQuiet').value = a.quiet_hours; $('#tMax').value = a.max_calls;
+    $('#tPhone').placeholder = a.my_phone || '+91…'; $('#tMyName').value = a.my_name || '';
+    $('#tSvKey').placeholder = a.api_key === 'set' ? 'saved · leave empty to keep it' : 'paste your Sarvam API key';
+    $('#tSvSecret').placeholder = a.webhook_secret === 'set' ? 'saved · leave empty to keep it' : 'optional';
+    $('#tSvIds').innerHTML = Object.entries(SV_IDS).map(([k, l]) => `<label class="field grow">${l}<input type="text" data-id="${k}" value="${esc(a.ids[k] || '')}" spellcheck="false"></label>`).join('');
+    $('#tSvHeader').value = a.auth_header; $('#tSvUrl').value = a.public_url || '';
+    $('#tAlertState').innerHTML = (a.missing.length ? `<div class="hint">Still needed for calls: <b>${esc(a.missing.join(', '))}</b></div>` : '<div><span>Phone calls</span><b>ready</b></div>')
+      + (a.tunnel ? `<div><span>Call report link</span><b>${esc(a.tunnel)}</b></div>` : '') + (a.tunnel_error ? `<div class="hint"><b>${esc(a.tunnel_error)}</b></div>` : '');
+  } catch {}
+}
+function alertsInit(){
+  $('#tAlertForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const ids = {}; document.querySelectorAll('#tSvIds [data-id]').forEach(i => ids[i.dataset.id] = i.value.trim());
+    const body = {popup: $('#tPopup').checked, call_after_min: Number($('#tAfter').value) || 10, quiet_hours: $('#tQuiet').value.trim(), max_calls: Number($('#tMax').value) || 3,
+      my_name: $('#tMyName').value, ids, auth_header: $('#tSvHeader').value.trim(), public_url: $('#tSvUrl').value.trim()};
+    if ($('#tPhone').value.trim()) body.my_phone = $('#tPhone').value.trim();
+    if ($('#tSvKey').value.trim()) body.api_key = $('#tSvKey').value.trim();
+    if ($('#tSvSecret').value.trim()) body.webhook_secret = $('#tSvSecret').value.trim();
+    try { await I.api('/api/alerts', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+      $('#tSvKey').value = ''; $('#tSvSecret').value = ''; $('#tPhone').value = ''; I.toast('Review alerts saved to your local .env.'); alertsRefresh();
+    } catch (err){ I.toast(esc(err.message)); }
+  });
+  $('#tTestCall').addEventListener('click', async e => {
+    e.target.disabled = true; I.toast('Calling your phone…');
+    try { await I.api('/api/alerts/test-call', {method: 'POST'}); I.toast('Call placed. Your phone should ring in a few seconds.'); }
+    catch (err){ I.toast(esc(err.message)); }
+    e.target.disabled = false; alertsRefresh();
+  });
+  $('#tSvClear').addEventListener('click', async e => armDelete(e.target, async () => { await I.api('/api/alerts', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({clear_keys: true})}); I.toast('Sarvam keys removed.'); e.target.textContent = 'Remove keys'; alertsRefresh(); }));
+}
+
 /* ---------- wiring ---------- */
 let started = false;
 async function start(){
   if (started) return; started = true;
   for (let i = 0; i < 40 && !I.brands.length; i++) await sleep(100);
-  scriptInit(); videoInit(); plannerInit(); settingsInit();
+  scriptInit(); videoInit(); plannerInit(); settingsInit(); alertsInit();
   try { const c = await I.api('/api/claude'); $('#sClaudeTag').textContent = c.available ? 'Claude connected' : 'Claude not found'; $('#sClaudeTag').className = 'tag ' + (c.available ? 'violet' : 'warn'); } catch {}
   onView(I.view);
   setInterval(() => { const v = I.view; if (v === 'script') scriptRefresh(); if (v === 'video') videoRefresh(); if (v === 'planner') plannerRefresh(); if (v === 'costs') costsRefresh(); }, 3000);
@@ -492,7 +530,7 @@ function onView(v){
   if (v === 'video'){ videoRefresh(); videoBudget(); keyTag(); }
   if (v === 'planner'){ plannerRefresh(); autoUI(); }
   if (v === 'costs') costsRefresh();
-  if (v === 'settings') settingsRefresh();
+  if (v === 'settings') { settingsRefresh(); alertsRefresh(); }
 }
 addEventListener('icos:view', e => onView(e.detail));
 addEventListener('hashchange', () => { const k = location.hash.slice(1); const b = document.querySelector(`#nav button[data-view="${k}"]`); if (b && I.view !== k) b.click(); });

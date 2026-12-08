@@ -55,6 +55,37 @@ Models wired so far are the two whose request formats are verified in the docs: 
 
 Jobs survive restarts. You can pause the agent, cancel a job or retry it, and uploading the same file twice is detected.
 
+## Review alerts: popup, then a phone call
+
+When a Founder Edit is exported, a window pops up on this computer (Edge or Chrome app window) with a
+chime, the video in a phone frame, the quality checks and three buttons: **Approve**, **Ask for changes**,
+**Reject**. Ask for changes re-edits the video with what you picked or typed (bigger/smaller captions,
+less motion, less or no zoom, no sound effects, no end card, keep more pauses, lighter noise removal,
+a new hook line) and alerts you again. Approve downloads the MP4 and marks it ready. Nothing is posted.
+
+If nobody answers within 10 minutes, the Sarvam voice agent calls your phone (never between 23:00 and
+08:00, up to 3 calls). Answer by voice: "approve it", "reject it", "make the captions bigger",
+"call me in 30 minutes", or "I'll check it on my computer".
+
+Setup (Settings → Review alerts):
+1. Your phone number with country code, and the Sarvam API key, org id, workspace id, agent (app) id,
+   agent version, connection id and agent phone number. Keys go to your local `.env` only.
+2. Install cloudflared so the call can report back: `winget install Cloudflare.cloudflared`. Infinity
+   starts it by itself when it needs to call. Only a tiny webhook server on port 8421 is exposed, never
+   the studio, and each call link carries its own secret token.
+3. Press **Test call**.
+
+In your Sarvam agent, use these input variables in the prompt: `owner_name`, `video_title`, `brand`,
+`duration_seconds`, `quality`, `hook_line`. Suggested prompt: *"Tell {{owner_name}} their Reel
+{{video_title}} is ready, {{duration_seconds}} seconds, it {{quality}} and opens with: {{hook_line}}.
+Ask: approve, reject, or what to change? If they are busy, ask when to call back."* If you can add output
+variables, add `decision` (approve / reject / changes / later / computer) and `changes` (their words).
+Without them Infinity reads the transcript.
+
+Not verified yet (the Sarvam docs could not be opened while building): the API key header name
+(change `SARVAM_AUTH_HEADER` if calls get HTTP 401/403) and the exact report format. The test call
+shows the error Sarvam returns.
+
 ## Run it
 
 **Windows:** install [Python 3.10+](https://www.python.org/downloads/) (tick "Add python.exe to PATH") and FFmpeg:
