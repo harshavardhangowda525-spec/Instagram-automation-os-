@@ -3,13 +3,16 @@ scripts score, humanize and lint the draft. Results go to a review queue. Nothin
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import claude_local, config, db, skills
 from .db import Brand, CostEntry, PlanItem, Project
 
-IST = ZoneInfo("Asia/Kolkata")
+try:
+    IST = ZoneInfo("Asia/Kolkata")
+except ZoneInfoNotFoundError:  # Windows without the tzdata package: India has no daylight saving, so a fixed offset is exact
+    IST = timezone(timedelta(hours=5, minutes=30), "IST")
 
 FORMATS = {
     "reel": ("ig-reel", "Instagram Reel script", "sections = timed spoken beats (heading = beat label like HOOK / PROBLEM / "
