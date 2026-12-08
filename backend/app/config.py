@@ -38,6 +38,10 @@ PORT = int(os.getenv("ICOS_PORT", "8420"))
 WHISPER_MODEL = os.getenv("ICOS_WHISPER_MODEL", "base.en")
 WHISPER_DEVICE = os.getenv("ICOS_WHISPER_DEVICE", "auto")  # auto | cpu | cuda
 
+# Optional neural voice denoiser: path to an RNNoise model file (.rnnn). Without it, FFmpeg's
+# built-in denoisers are used.
+RNNOISE_MODEL = os.getenv("ICOS_RNNOISE_MODEL", "")
+
 MAX_UPLOAD_MB = int(os.getenv("ICOS_MAX_UPLOAD_MB", "2048"))
 ALLOWED_VIDEO_EXT = {".mp4", ".mov", ".m4v", ".mkv", ".webm"}
 

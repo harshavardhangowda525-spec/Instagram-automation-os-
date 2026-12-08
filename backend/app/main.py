@@ -277,6 +277,34 @@ def project_file(pid: str, name: str):
     return FileResponse(target)
 
 
+@app.get("/api/projects/{pid}/download")
+def download_export(pid: str, all: bool = False):
+    """The finished edit as a browser download: the MP4, or every export file zipped (all=1)."""
+    with db.SessionLocal() as s:
+        p = _project(s, pid)
+        export_dir, title = (p.result or {}).get("export_dir"), p.title
+    if not export_dir:
+        raise HTTPException(404, "This edit hasn't been exported yet")
+    base = Path(export_dir).resolve()
+    if config.EXPORT_DIR not in base.parents or not base.is_dir():
+        raise HTTPException(404, "Export folder not found")
+    stem = (re.sub(r"[^A-Za-z0-9]+", "-", title).strip("-").lower() or "founder-edit")[:60]
+    if not all:
+        mp4 = base / "final.mp4"
+        if not mp4.is_file():
+            raise HTTPException(404, "final.mp4 not found")
+        return FileResponse(mp4, media_type="video/mp4", filename=f"{stem}.mp4")
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        for f in sorted(base.iterdir()):
+            if f.is_file():
+                z.write(f, f"{stem}/{stem}.mp4" if f.name == "final.mp4" else f"{stem}/{f.name}")
+    return StreamingResponse(iter([buf.getvalue()]), media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="{stem}.zip"'})
+
+
 # ---------------------------------------------------------------- skills (vendored ig-* scripts)
 class SkillIn(BaseModel):
     text: str = Field(..., max_length=20000)

@@ -75,3 +75,10 @@ def test_vendored_skills_run():
     assert skills.humanize("In today's video — we delve into it.")["text"].count("—") == 0
     lint = skills.lint_caption("Short caption. #one #two")
     assert lint["characters"] > 0 and lint["checks"]
+
+
+def test_audio_chain_levels():
+    strong = founder.audio_chain("strong")
+    assert "afftdn" in strong and "anlmdn" in strong and strong.endswith("aresample=48000")
+    assert "afftdn" not in founder.audio_chain("off")
+    assert founder.audio_chain("bogus") == strong  # unknown values fall back to strong

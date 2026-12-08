@@ -91,7 +91,8 @@
             <div class="pv-acts">
               <button class="btn" id="btnPlay" type="button" disabled><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg><span>Play</span></button>
               <button class="btn" id="btnRender" type="button" disabled>Re-run</button>
-              <a class="btn" id="btnExport" href="#" aria-disabled="true">Download</a>
+              <a class="btn" id="btnExport" href="#" aria-disabled="true">Download MP4</a>
+              <a class="btn" id="btnExportAll" href="#" aria-disabled="true">Download all (.zip)</a>
             </div>
             <div class="render"><div class="rl"><span id="rLbl">Render idle</span><span class="mono" id="rPct">0%</span></div><div class="bar"><i id="rBar"></i></div></div>
           </div>
@@ -342,6 +343,9 @@
       <label><input type="checkbox" id="optCaps" checked> Burn in captions</label>
       <label><input type="checkbox" id="optCard" checked> Brand end card</label>
     </div>
+    <label class="field">Background noise removal<select id="optDenoise">
+      <option value="strong" selected>Strong (recommended)</option><option value="light">Light</option><option value="off">Off</option>
+    </select></label>
     <div class="bar upbar" id="upBarWrap" hidden><i id="upBar"></i></div>
     <div class="err" id="upErr" hidden></div>
     <div class="acts"><button class="btn" type="button" id="upCancel">Cancel</button><button class="btn primary" type="submit" id="upGo" disabled>Start editing</button></div>

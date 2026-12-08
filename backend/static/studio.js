@@ -169,7 +169,7 @@ function resetPanels(p){
   $('#pvScene').textContent = '—'; $('#pvTime').textContent = '0.0 s';
   $('#rLbl').textContent = 'Render idle'; $('#rPct').textContent = '0%'; setBar($('#rBar'), 0); $('#rBar').parentElement.classList.remove('ok');
   $('#qa').innerHTML = ''; $('#qaTag').textContent = 'Pending'; $('#qaTag').className = 'tag';
-  $('#btnPlay').disabled = true; const dl = $('#btnExport'); dl.href = '#'; dl.removeAttribute('download'); dl.setAttribute('aria-disabled', 'true');
+  $('#btnPlay').disabled = true; for (const dl of [$('#btnExport'), $('#btnExportAll')]){ dl.href = '#'; dl.removeAttribute('download'); dl.setAttribute('aria-disabled', 'true'); }
   $('#btnRender').disabled = !(p && p.job && ['done','failed','cancelled'].includes(p.job.status));
 }
 function addClip(lane, start, dur, total, cls, html){ const c = document.createElement('div'); c.className = 'clip ' + cls; c.style.left = (start/total*100) + '%'; c.style.width = `calc(${dur/total*100}% - 2px)`; c.innerHTML = html; lane.appendChild(c); return c; }
@@ -304,12 +304,14 @@ const H = {
   async exported(d){
     setStatus('Exporting'); say('exporting');
     await moveTo($('#btnExport')); await click();
-    const dl = $('#btnExport'); dl.href = file('final.mp4'); dl.setAttribute('download', 'final.mp4'); dl.removeAttribute('aria-disabled');
+    const dl = $('#btnExport'); dl.href = `/api/projects/${sel.id}/download`; dl.setAttribute('download', ''); dl.removeAttribute('aria-disabled');
+    const all = $('#btnExportAll'); all.href = `/api/projects/${sel.id}/download?all=1`; all.setAttribute('download', ''); all.removeAttribute('aria-disabled');
+    if (!fast) dl.click();  // the finished MP4 goes straight to the browser's Downloads folder
     chip('/ig-human · humanize'); chip('/ig-caption · lint');
     const warns = (d.caption_lint || []).filter(c => c.status !== 'PASS').map(c => c.check);
     log(`Exported to <b>${esc(d.dir)}</b> · ${d.files.length} files · not published`, 'ok');
     if (warns.length) log(`Caption lint notes: ${esc(warns.join(', '))}`, 'warn');
-    if (!fast){ toast(`Exported MP4, SRT, caption, thumbnail, transcript and timeline JSON<br><span class="mono">${esc(d.dir)}</span>`); await flyToQueue(); }
+    if (!fast){ toast(`Downloading your MP4 now (check your browser's Downloads). A copy of everything is also saved in<br><span class="mono">${esc(d.dir)}</span>`); await flyToQueue(); }
   },
   async failed(d){ setStatus('Edit failed', 'wait'); say('stopped'); log(`Failed: ${esc(d.error)}`, 'warn'); if (!fast) toast(`<b>Edit failed.</b> ${esc(d.error).slice(0, 300)}`); },
   async retrying(d){ log(`Attempt ${d.attempt}/${d.max_attempts} failed, retrying: ${esc(d.error).slice(0, 200)}`, 'warn'); },
@@ -438,7 +440,7 @@ function wireUpload(){
   $('#upForm').addEventListener('submit', e => {
     e.preventDefault(); if (!upFile) return;
     const fd = new FormData(); fd.append('file', upFile); fd.append('brand', $('#upBrand').value); fd.append('title', $('#upTitle').value.trim());
-    fd.append('settings', JSON.stringify({remove_fillers: $('#optFillers').checked, remove_pauses: $('#optPauses').checked, punch_in: $('#optZoom').checked, captions: $('#optCaps').checked, end_card: $('#optCard').checked}));
+    fd.append('settings', JSON.stringify({remove_fillers: $('#optFillers').checked, remove_pauses: $('#optPauses').checked, punch_in: $('#optZoom').checked, captions: $('#optCaps').checked, end_card: $('#optCard').checked, denoise: $('#optDenoise').value}));
     const xhr = new XMLHttpRequest(); xhr.open('POST', '/api/projects');
     $('#upBarWrap').hidden = false; $('#upGo').disabled = true; $('#upErr').hidden = true;
     xhr.upload.onprogress = ev => { if (ev.lengthComputable) setBar($('#upBar'), ev.loaded/ev.total*100); };
@@ -462,7 +464,7 @@ $('#pauseBtn').addEventListener('click', async () => {
 });
 $('#btnPlay').addEventListener('click', () => { const v = $('#vid'); if (!v) return; if (v.paused){ v.muted = false; v.play().catch(() => {}); } else v.pause(); });
 $('#btnRender').addEventListener('click', () => { const p = sel && projects.find(x => x.id === sel.id); if (p) action('retry', p); });
-$('#btnExport').addEventListener('click', e => { if ($('#btnExport').getAttribute('aria-disabled') === 'true'){ e.preventDefault(); toast('The download is ready once the edit is exported.'); } });
+for (const b of [$('#btnExport'), $('#btnExportAll')]) b.addEventListener('click', e => { if (b.getAttribute('aria-disabled') === 'true'){ e.preventDefault(); toast('The download is ready once the edit is exported.'); } });
 
 async function health(){
   try {
