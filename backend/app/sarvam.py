@@ -39,6 +39,20 @@ FIELDS = {  # env name -> label (non-secret ids; shown in Settings)
 SECRETS = ("SARVAM_API_KEY", "SARVAM_WEBHOOK_SECRET")
 
 
+def load_pasted_dotenv() -> None:
+    """Lets .env hold the Sarvam block exactly as it was pasted ("Agent ID: …", "Org ID = …", any names):
+    each value is filed under the app's own name. Real environment variables still win."""
+    path = config.ROOT / ".env"
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except OSError:
+        return
+    got, _ = parse_block(text)
+    for k, v in got.items():
+        if not env(k):
+            os.environ[k] = v
+
+
 class SarvamError(RuntimeError):
     pass
 
@@ -284,3 +298,6 @@ def classify(said: str, vars_: dict | None = None) -> dict:
     if d == "changes":
         return {"decision": "changes", "changes": text.strip()[:500], "minutes": minutes}
     return {"decision": "unclear", "changes": "", "minutes": minutes}
+
+
+load_pasted_dotenv()

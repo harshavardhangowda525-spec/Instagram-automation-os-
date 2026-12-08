@@ -284,3 +284,16 @@ def test_paste_in_settings(world, monkeypatch):
     assert a["ids"]["SARVAM_ORG_ID"] == "org_5" and a["ids"]["SARVAM_WORKSPACE_ID"] == "wks_7"
     assert a["ready"] and "sk_test" not in r.text and "whsec" not in r.text
     assert c.post("/api/alerts", json={"paste": "hello there"}).status_code == 400
+
+
+def test_dotenv_with_pasted_block(tmp_path, monkeypatch):
+    from backend.app import config
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    (tmp_path / ".env").write_text("ICOS_PORT=8420\n" + PASTED + "Org ID: org_77\nWorkspace ID: wks_88\n", encoding="utf-8")
+    for k in ("SARVAM_API_KEY", "SARVAM_APP_ID", "SARVAM_ORG_ID", "SARVAM_WORKSPACE_ID", "SARVAM_ASSISTANT_AGENT_ID",
+              "APP_ID", "API_KEY", "ORG_ID", "WORKSPACE_ID"):
+        monkeypatch.setenv(k, "")   # restored after the test, even though the loader writes os.environ
+    sarvam.load_pasted_dotenv()
+    assert sarvam.env("SARVAM_API_KEY") == "sk_test_abc123def456"
+    assert sarvam.env("SARVAM_APP_ID") == "agt_9f8e7d"
+    assert sarvam.env("SARVAM_ORG_ID") == "org_77" and sarvam.env("SARVAM_WORKSPACE_ID") == "wks_88"
