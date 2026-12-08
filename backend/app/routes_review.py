@@ -134,6 +134,7 @@ class AlertsIn(BaseModel):
     webhook_secret: str | None = Field(None, max_length=300)
     public_url: str | None = Field(None, max_length=300)
     clear_keys: bool = False
+    paste: str | None = Field(None, max_length=5000)
 
 
 SAFE_VAL = re.compile(r"^[A-Za-z0-9_.:+\-]{0,120}$")
@@ -142,6 +143,25 @@ SAFE_VAL = re.compile(r"^[A-Za-z0-9_.:+\-]{0,120}$")
 @router.post("/api/alerts")
 def save_alerts(body: AlertsIn):
     up: dict[str, str] = {}
+    filled: list[str] = []
+    if body.paste and body.paste.strip():   # the whole block, as Sarvam / your notes have it
+        got, _unknown = sarvam.parse_block(body.paste)
+        if not got:
+            raise HTTPException(400, "Couldn't find any Sarvam values in that. Paste lines like SARVAM_API_KEY=… or Agent ID: …")
+        ids = dict(body.ids or {})
+        for k, v in got.items():
+            if k == "SARVAM_API_KEY":
+                body.api_key = v
+            elif k == "SARVAM_WEBHOOK_SECRET":
+                body.webhook_secret = v
+            elif k == "ICOS_MY_PHONE":
+                body.my_phone = v
+            else:
+                ids[k] = v
+        body.ids = ids
+        labels = {**sarvam.FIELDS, "SARVAM_API_KEY": "API key", "SARVAM_WEBHOOK_SECRET": "Webhook secret",
+                  "ICOS_MY_PHONE": "Your phone"}
+        filled = [labels[k] for k in got]
     if body.popup is not None:
         up["ICOS_POPUP"] = "1" if body.popup else "0"
     if body.call_after_min is not None:
@@ -164,6 +184,8 @@ def save_alerts(body: AlertsIn):
         if k not in sarvam.FIELDS:
             raise HTTPException(400, f"Unknown field {k}")
         v = v.strip()
+        if not v:
+            continue
         if not SAFE_VAL.match(v):
             raise HTTPException(400, f"{sarvam.FIELDS[k]} has characters that don't belong in an id")
         if k == "SARVAM_APP_VERSION" and v and not v.isdigit():
@@ -190,7 +212,7 @@ def save_alerts(body: AlertsIn):
     if up:
         config.write_env(up)
         db.audit("settings.alerts", changed=sorted(up))  # names only, never values
-    return alerts_settings()
+    return {**alerts_settings(), "filled": filled}
 
 
 @router.post("/api/alerts/test-call")

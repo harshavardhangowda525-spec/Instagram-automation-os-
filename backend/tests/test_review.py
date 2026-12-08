@@ -240,3 +240,47 @@ def test_desktop_answer_beats_late_phone_report(world):
     url = FakeSarvam.calls[0]["body"]["webhook_config"]["url"].replace("https://hooks.example.test", "")
     r = TestClient(hook_app).post(url, json={"final_agent_variables": {"decision": "approve"}})
     assert "ignored" in r.json()["applied"] and _rv(pid)["status"] == "rejected"
+
+
+PASTED = """Sarvam API key: sk_test_abc123def456
+Agent phone number - +91 80000 00000
+Assistant agent ID = agt_9f8e7d
+Agent version: 10
+Connection ID: conn_42
+SARVAM_ORG_ID=SARVAM_ORG_ID
+Webhook secret: whsec_zzz999yyy
+"""
+
+
+def test_paste_block_any_names():
+    got, _ = sarvam.parse_block(PASTED)
+    assert got["SARVAM_API_KEY"] == "sk_test_abc123def456"
+    assert got["SARVAM_APP_ID"] == "agt_9f8e7d" and got["SARVAM_APP_VERSION"] == "10"
+    assert got["SARVAM_CONNECTION_ID"] == "conn_42" and got["SARVAM_WEBHOOK_SECRET"] == "whsec_zzz999yyy"
+    assert "SARVAM_ORG_ID" not in got   # a placeholder, not a value
+
+
+def test_env_reads_other_names(monkeypatch):
+    for k in ("SARVAM_APP_ID", "APP_ID", "SARVAM_ASSISTANT_AGENT_ID"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("SARVAM_ASSISTANT_AGENT_ID", "agt_1")
+    assert sarvam.env("SARVAM_APP_ID") == "agt_1"
+    monkeypatch.setenv("SARVAM_ORG_ID", "SARVAM_ORG_ID")
+    assert sarvam.env("SARVAM_ORG_ID") == ""
+
+
+def test_paste_in_settings(world, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from backend.app import main
+    for k in ("SARVAM_API_KEY", "SARVAM_APP_ID", "SARVAM_ORG_ID", "SARVAM_WORKSPACE_ID"):
+        monkeypatch.setenv(k, "")
+    c = TestClient(main.app, base_url="http://127.0.0.1:8420")
+    r = c.post("/api/alerts", json={"paste": PASTED + "Workspace ID: wks_7\nMy phone: +91 90000 00001\n",
+                                    "ids": {"SARVAM_ORG_ID": "org_5"}})
+    assert r.status_code == 200, r.text
+    a = r.json()
+    assert "API key" in a["filled"] and a["ids"]["SARVAM_APP_ID"] == "agt_9f8e7d"
+    assert a["ids"]["SARVAM_ORG_ID"] == "org_5" and a["ids"]["SARVAM_WORKSPACE_ID"] == "wks_7"
+    assert a["ready"] and "sk_test" not in r.text and "whsec" not in r.text
+    assert c.post("/api/alerts", json={"paste": "hello there"}).status_code == 400

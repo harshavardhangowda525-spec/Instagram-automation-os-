@@ -68,7 +68,7 @@ If nobody answers within 10 minutes, the Sarvam voice agent calls your phone (ne
 "call me in 30 minutes", or "I'll check it on my computer".
 
 Setup (Settings → Review alerts):
-1. Your phone number with country code, and the Sarvam API key, org id, workspace id, agent (app) id,
+1. Easiest: paste the whole block of Sarvam details into **Paste everything at once** and press Save (any names work, and names already in your `.env` such as `SARVAM_ASSISTANT_AGENT_ID` are read too). Otherwise fill in your phone number with country code, and the Sarvam API key, org id, workspace id, agent (app) id,
    agent version, connection id and agent phone number. Keys go to your local `.env` only.
 2. Install cloudflared so the call can report back: `winget install Cloudflare.cloudflared`. Infinity
    starts it by itself when it needs to call. Only a tiny webhook server on port 8421 is exposed, never

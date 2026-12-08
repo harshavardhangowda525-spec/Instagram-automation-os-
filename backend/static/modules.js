@@ -495,8 +495,11 @@ function alertsInit(){
     if ($('#tPhone').value.trim()) body.my_phone = $('#tPhone').value.trim();
     if ($('#tSvKey').value.trim()) body.api_key = $('#tSvKey').value.trim();
     if ($('#tSvSecret').value.trim()) body.webhook_secret = $('#tSvSecret').value.trim();
-    try { await I.api('/api/alerts', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-      $('#tSvKey').value = ''; $('#tSvSecret').value = ''; $('#tPhone').value = ''; I.toast('Review alerts saved to your local .env.'); alertsRefresh();
+    if ($('#tSvPaste').value.trim()) body.paste = $('#tSvPaste').value;
+    try { const r = await I.api('/api/alerts', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+      $('#tSvKey').value = ''; $('#tSvSecret').value = ''; $('#tPhone').value = ''; $('#tSvPaste').value = '';
+      const left = r.missing.length ? ` Still needed: ${esc(r.missing.join(', '))}.` : ' Phone calls are ready. Press Test call.';
+      I.toast((r.filled && r.filled.length ? `Filled ${esc(r.filled.join(', '))}.` : 'Review alerts saved to your local .env.') + left); alertsRefresh();
     } catch (err){ I.toast(esc(err.message)); }
   });
   $('#tTestCall').addEventListener('click', async e => {

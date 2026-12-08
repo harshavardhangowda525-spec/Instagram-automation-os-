@@ -312,6 +312,8 @@
           <div class="ph"><h3>Review alerts</h3><span class="sub">popup now, phone call if you're away</span><div class="right"><span class="tag" id="tAlertTag">—</span></div></div>
           <form class="form" id="tAlertForm" autocomplete="off">
             <p class="hint">When an edit is ready, a window pops up with the video. No answer in the set minutes and the Sarvam voice agent calls you. Answer by voice: "approve it", "reject it", "make the captions bigger", "call me in 30 minutes". Keys are stored in your local .env and never shown again.</p>
+            <label class="field">Paste everything at once<textarea id="tSvPaste" rows="5" spellcheck="false" autocomplete="off" placeholder="Paste the whole block, e.g.&#10;SARVAM_API_KEY=...&#10;Assistant agent ID: ...&#10;Agent version: 10&#10;Connection ID: ...&#10;Agent phone number: +91...&#10;Org ID / Workspace ID / Webhook secret / My phone ..."></textarea></label>
+            <p class="hint">Any names work (API key, assistant agent ID, agent version, connection ID…). Every box below fills itself when you press Save. Placeholders are skipped.</p>
             <label><input type="checkbox" id="tPopup"> Pop up the review window when an edit is ready</label>
             <div class="form row2" style="padding:0">
               <label class="field grow">Your phone (with country code)<input type="text" inputmode="tel" id="tPhone" placeholder="+91…" autocomplete="off"></label>

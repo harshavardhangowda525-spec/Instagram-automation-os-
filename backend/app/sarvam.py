@@ -43,12 +43,63 @@ class SarvamError(RuntimeError):
     pass
 
 
+# Other names people use for the same values (e.g. what Sarvam's dashboard calls them). Any of these
+# in .env works, and the "paste everything" box in Settings understands them too.
+ALIASES = {
+    "SARVAM_API_KEY": ("SARVAM_API_KEY", "SARVAM_KEY", "API_KEY", "SARVAM_API_SUBSCRIPTION_KEY", "API_SUBSCRIPTION_KEY",
+                       "SUBSCRIPTION_KEY"),
+    "SARVAM_WEBHOOK_SECRET": ("SARVAM_WEBHOOK_SECRET", "WEBHOOK_SECRET"),
+    "SARVAM_ORG_ID": ("SARVAM_ORG_ID", "ORG_ID", "ORGANIZATION_ID", "SARVAM_ORGANIZATION_ID", "ORG"),
+    "SARVAM_WORKSPACE_ID": ("SARVAM_WORKSPACE_ID", "WORKSPACE_ID", "WORKSPACE"),
+    "SARVAM_APP_ID": ("SARVAM_APP_ID", "APP_ID", "SARVAM_ASSISTANT_AGENT_ID", "ASSISTANT_AGENT_ID", "SARVAM_AGENT_ID",
+                      "AGENT_ID", "ASSISTANT_ID", "SARVAM_ASSISTANT_ID"),
+    "SARVAM_APP_VERSION": ("SARVAM_APP_VERSION", "APP_VERSION", "SARVAM_AGENT_VERSION", "AGENT_VERSION",
+                           "SARVAM_ASSISTANT_AGENT_VERSION", "ASSISTANT_AGENT_VERSION", "VERSION"),
+    "SARVAM_CONNECTION_ID": ("SARVAM_CONNECTION_ID", "CONNECTION_ID"),
+    "SARVAM_AGENT_PHONE_NUMBER": ("SARVAM_AGENT_PHONE_NUMBER", "AGENT_PHONE_NUMBER", "SARVAM_PHONE_NUMBER",
+                                  "AGENT_PHONE", "AGENT_NUMBER", "CALLER_ID"),
+    "ICOS_MY_PHONE": ("ICOS_MY_PHONE", "MY_PHONE", "MY_PHONE_NUMBER", "USER_PHONE_NUMBER", "OWNER_PHONE", "CALL_ME_ON"),
+}
+PLACEHOLDER = re.compile(r"^(<.*>|\[.*\]|x{3,}|\.\.\.|your[_ ].*|changeme|todo|none|null)$", re.I)
+_ALL_NAMES = {n for alts in ALIASES.values() for n in alts}
+
+
+def _placeholder(v: str) -> bool:
+    """True for 'SARVAM_ORG_ID=SARVAM_ORG_ID', '<your key>', 'xxx' and the like."""
+    return bool(PLACEHOLDER.match(v)) or re.sub(r"[^A-Z0-9]+", "_", v.upper()).strip("_") in _ALL_NAMES
+
+
 def env(name: str, default: str = "") -> str:
-    return os.getenv(name, default).strip()
+    for n in ALIASES.get(name, (name,)):
+        v = os.getenv(n, "").strip().strip('"').strip("'")
+        if v and not _placeholder(v):
+            return v
+    return os.getenv(name, default).strip() if name not in ALIASES else default
+
+
+def parse_block(text: str) -> tuple[dict, list[str]]:
+    """Reads a pasted block of `NAME=value` / `Name: value` lines into the app's own names.
+    Returns (values, names it didn't recognise). Placeholders like SARVAM_ORG_ID=SARVAM_ORG_ID are skipped."""
+    lookup = {alt: canon for canon, alts in ALIASES.items() for alt in alts}
+    out, unknown = {}, []
+    for line in (text or "").splitlines():
+        line = line.strip().lstrip("-*•").strip()
+        m = re.match(r"^(?:export\s+|set\s+)?([A-Za-z][A-Za-z0-9 _.-]{0,60}?)\s*(?:=|:)\s*(.+)$", line)
+        if not m:
+            continue
+        key = re.sub(r"[^A-Z0-9]+", "_", m.group(1).upper()).strip("_")
+        val = m.group(2).strip().strip('"').strip("'").strip()
+        canon = lookup.get(key) or lookup.get("SARVAM_" + key)
+        if not canon:
+            unknown.append(key)
+            continue
+        if val and not _placeholder(val):
+            out[canon] = val
+    return out, unknown
 
 
 def my_phone() -> str:
-    return env("ICOS_MY_PHONE")
+    return re.sub(r"[\s()-]", "", env("ICOS_MY_PHONE"))
 
 
 def missing() -> list[str]:
