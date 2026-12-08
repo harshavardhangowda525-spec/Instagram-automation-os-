@@ -115,7 +115,7 @@ def alerts_settings():
             "quiet_hours": _quiet_label(), "max_calls": review.max_calls(), "my_phone": _masked(sarvam.my_phone()),
             "my_name": sarvam.env("ICOS_MY_NAME"),
             "ids": {k: sarvam.env(k) for k in sarvam.FIELDS}, "auth_header": sarvam.env("SARVAM_AUTH_HEADER", "X-API-Key"),
-            "api_key": "set" if sarvam.env("SARVAM_API_KEY") else "missing",
+            "api_key": "set" if sarvam.env("SARVAM_API_KEY") else "missing", "key_hint": sarvam.key_hint(),
             "webhook_secret": "set" if sarvam.env("SARVAM_WEBHOOK_SECRET") else "missing",
             "public_url": sarvam.env("ICOS_PUBLIC_WEBHOOK_URL"), "tunnel": notify.hooks.tunnel_url,
             "tunnel_error": notify.hooks.error, "missing": sarvam.missing(), "ready": sarvam.ready()}

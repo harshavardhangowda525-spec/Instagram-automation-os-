@@ -305,3 +305,13 @@ def test_old_saved_header_still_sends_x_api_key(world, monkeypatch):
     review.on_export(pid)
     review.tick(datetime.now(timezone.utc) + timedelta(minutes=11))
     assert FakeSarvam.calls[0]["key"] == "test-key-123456"
+
+
+def test_voice_key_wins_and_hint_hides_key(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "sk_models_key_123456")
+    monkeypatch.setenv("SARVAM_VOICE_API_KEY", "wk_voice_key_abcdef")
+    assert sarvam.env("SARVAM_API_KEY") == "wk_voice_key_abcdef"
+    h = sarvam.key_hint()
+    assert h["from"] == "SARVAM_VOICE_API_KEY" and h["shows"] == "wk_v…ef" and "voice_key" not in json.dumps(h)
+    got, _ = sarvam.parse_block("Voice agents API key: wk_1234567890")
+    assert got["SARVAM_API_KEY"] == "wk_1234567890"

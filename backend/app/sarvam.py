@@ -60,7 +60,10 @@ class SarvamError(RuntimeError):
 # Other names people use for the same values (e.g. what Sarvam's dashboard calls them). Any of these
 # in .env works, and the "paste everything" box in Settings understands them too.
 ALIASES = {
-    "SARVAM_API_KEY": ("SARVAM_API_KEY", "SARVAM_KEY", "API_KEY", "SARVAM_API_SUBSCRIPTION_KEY", "API_SUBSCRIPTION_KEY",
+    # the Voice Agents (Samvaad) workspace key is the one calls need; it wins over a generic key
+    "SARVAM_API_KEY": ("SARVAM_VOICE_API_KEY", "SARVAM_VOICE_AGENTS_API_KEY", "VOICE_AGENTS_API_KEY", "VOICE_API_KEY",
+                       "SAMVAAD_API_KEY", "SARVAM_SAMVAAD_API_KEY", "WORKSPACE_API_KEY", "SARVAM_WORKSPACE_API_KEY",
+                       "SARVAM_API_KEY", "SARVAM_KEY", "API_KEY", "SARVAM_API_SUBSCRIPTION_KEY", "API_SUBSCRIPTION_KEY",
                        "SUBSCRIPTION_KEY"),
     "SARVAM_WEBHOOK_SECRET": ("SARVAM_WEBHOOK_SECRET", "WEBHOOK_SECRET"),
     "SARVAM_ORG_ID": ("SARVAM_ORG_ID", "ORG_ID", "ORGANIZATION_ID", "SARVAM_ORGANIZATION_ID", "ORG"),
@@ -89,6 +92,16 @@ def env(name: str, default: str = "") -> str:
         if v and not _placeholder(v):
             return v
     return os.getenv(name, default).strip() if name not in ALIASES else default
+
+
+def key_hint() -> dict:
+    """Which key will be sent, without showing it: where it came from, a few characters, its length."""
+    for n in ALIASES["SARVAM_API_KEY"]:
+        v = os.getenv(n, "").strip().strip('"').strip("'")
+        if v and not _placeholder(v):
+            kind = "AI models key (sk_…), not a Voice Agents key" if v.lower().startswith("sk_") else "looks like a workspace key"
+            return {"from": n, "shows": f"{v[:4]}…{v[-2:]}", "length": len(v), "kind": kind}
+    return {}
 
 
 def parse_block(text: str) -> tuple[dict, list[str]]:
@@ -186,7 +199,11 @@ def place_call(call_id: str, webhook_url: str, variables: dict, phone: str | Non
             data = json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         detail = e.read()[:400].decode("utf-8", "replace")
-        hint = {401: " (check the API key)", 403: " (check the API key and org/workspace ids)",
+        kh = key_hint()
+        k401 = (" (Sarvam didn't accept this key. Calls need the Voice Agents workspace key from Samvaad → Settings →"
+                " API Key, not the sk_… AI models key. Key in use: "
+                f"{kh.get('shows', '?')}, {kh.get('length', 0)} characters, from {kh.get('from', '?')})")
+        hint = {401: k401, 403: " (check the API key and org/workspace ids)",
                 404: " (check the org, workspace and agent ids)",
                 422: " (Sarvam says a field is missing or wrong, see below)"}.get(e.code, "")
         raise SarvamError(f"Sarvam refused the call: HTTP {e.code}{hint}. {detail}") from None

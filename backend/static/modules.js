@@ -483,6 +483,7 @@ async function alertsRefresh(){
     $('#tSvIds').innerHTML = Object.entries(SV_IDS).map(([k, l]) => `<label class="field grow">${l}<input type="text" data-id="${k}" value="${esc(a.ids[k] || '')}" spellcheck="false"></label>`).join('');
     $('#tSvHeader').value = a.auth_header; $('#tSvUrl').value = a.public_url || '';
     $('#tAlertState').innerHTML = (a.missing.length ? `<div class="hint">Still needed for calls: <b>${esc(a.missing.join(', '))}</b></div>` : '<div><span>Phone calls</span><b>ready</b></div>')
+      + (a.key_hint && a.key_hint.from ? `<div><span>Key in use</span><b>${esc(a.key_hint.shows)} · ${a.key_hint.length} chars · ${esc(a.key_hint.kind)}</b></div>` : '')
       + (a.tunnel ? `<div><span>Call report link</span><b>${esc(a.tunnel)}</b></div>` : '') + (a.tunnel_error ? `<div class="hint"><b>${esc(a.tunnel_error)}</b></div>` : '');
   } catch {}
 }
