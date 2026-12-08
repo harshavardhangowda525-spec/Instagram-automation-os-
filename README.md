@@ -83,7 +83,7 @@ variables, add `decision` (approve / reject / changes / later / computer) and `c
 Without them Infinity reads the transcript.
 
 Not verified yet (the Sarvam docs could not be opened while building): the API key header name
-(change `SARVAM_AUTH_HEADER` if calls get HTTP 401/403) and the exact report format. The test call
+(now confirmed: `X-API-Key`) and the exact report format. The test call
 shows the error Sarvam returns.
 
 ## Run it

@@ -114,7 +114,7 @@ def alerts_settings():
     return {"popup": notify.popups_on(), "call_after_min": review.call_after().total_seconds() / 60,
             "quiet_hours": _quiet_label(), "max_calls": review.max_calls(), "my_phone": _masked(sarvam.my_phone()),
             "my_name": sarvam.env("ICOS_MY_NAME"),
-            "ids": {k: sarvam.env(k) for k in sarvam.FIELDS}, "auth_header": sarvam.env("SARVAM_AUTH_HEADER", "api-subscription-key"),
+            "ids": {k: sarvam.env(k) for k in sarvam.FIELDS}, "auth_header": sarvam.env("SARVAM_AUTH_HEADER", "X-API-Key"),
             "api_key": "set" if sarvam.env("SARVAM_API_KEY") else "missing",
             "webhook_secret": "set" if sarvam.env("SARVAM_WEBHOOK_SECRET") else "missing",
             "public_url": sarvam.env("ICOS_PUBLIC_WEBHOOK_URL"), "tunnel": notify.hooks.tunnel_url,
@@ -192,7 +192,7 @@ def save_alerts(body: AlertsIn):
             raise HTTPException(400, "Agent version is a number, like 10")
         up[k] = v
     if body.auth_header is not None:
-        h = body.auth_header.strip() or "api-subscription-key"
+        h = body.auth_header.strip() or "X-API-Key"
         if not re.fullmatch(r"[A-Za-z0-9-]{1,40}", h):
             raise HTTPException(400, "Header name has odd characters")
         up["SARVAM_AUTH_HEADER"] = h

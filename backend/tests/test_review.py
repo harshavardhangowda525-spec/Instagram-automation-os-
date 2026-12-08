@@ -70,7 +70,7 @@ class FakeSarvam(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        FakeSarvam.calls.append({"path": self.path, "key": self.headers.get("api-subscription-key"), "body": body})
+        FakeSarvam.calls.append({"path": self.path, "key": self.headers.get("X-API-Key"), "body": body})
         out = json.dumps({"attempt_id": f"att-{len(FakeSarvam.calls)}"}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -297,3 +297,11 @@ def test_dotenv_with_pasted_block(tmp_path, monkeypatch):
     assert sarvam.env("SARVAM_API_KEY") == "sk_test_abc123def456"
     assert sarvam.env("SARVAM_APP_ID") == "agt_9f8e7d"
     assert sarvam.env("SARVAM_ORG_ID") == "org_77" and sarvam.env("SARVAM_WORKSPACE_ID") == "wks_88"
+
+
+def test_old_saved_header_still_sends_x_api_key(world, monkeypatch):
+    monkeypatch.setenv("SARVAM_AUTH_HEADER", "api-subscription-key")   # what older Settings saved
+    pid = world
+    review.on_export(pid)
+    review.tick(datetime.now(timezone.utc) + timedelta(minutes=11))
+    assert FakeSarvam.calls[0]["key"] == "test-key-123456"

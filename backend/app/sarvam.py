@@ -11,8 +11,8 @@ below follows a working integration and can be adjusted from .env without code c
   -> {"attempt_id": ...}
 
 After the call Sarvam POSTs a report to the webhook URL: the agent's output variables
-(final_agent_variables) and the transcript. The API key header name is SARVAM_AUTH_HEADER
-(default api-subscription-key). Secrets are read from the environment / local .env only.
+(final_agent_variables) and the transcript. The API key goes in the X-API-Key header (confirmed by
+Sarvam's own error message); SARVAM_AUTH_HEADER can add a second header name if that ever changes. Secrets are read from the environment / local .env only.
 """
 from __future__ import annotations
 
@@ -175,20 +175,20 @@ def place_call(call_id: str, webhook_url: str, variables: dict, phone: str | Non
         "user_config": {"user_phone_number": phone},
         "webhook_config": {"url": webhook_url, "metadata": {"call_id": call_id}},
     }
-    header = env("SARVAM_AUTH_HEADER", "api-subscription-key")
     key = env("SARVAM_API_KEY")
-    if header.lower() == "authorization" and not key.lower().startswith("bearer "):
-        key = f"Bearer {key}"
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "Accept": "application/json",
-                                          header: key})
+    headers = {"Content-Type": "application/json", "Accept": "application/json", "X-API-Key": key}
+    extra = env("SARVAM_AUTH_HEADER")
+    if extra and extra.lower() not in ("x-api-key", "api-subscription-key"):  # the old default isn't sent
+        headers[extra] = f"Bearer {key}" if extra.lower() == "authorization" and not key.lower().startswith("bearer ") else key
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             data = json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         detail = e.read()[:400].decode("utf-8", "replace")
         hint = {401: " (check the API key)", 403: " (check the API key and org/workspace ids)",
-                404: " (check the org, workspace and agent ids)"}.get(e.code, "")
+                404: " (check the org, workspace and agent ids)",
+                422: " (Sarvam says a field is missing or wrong, see below)"}.get(e.code, "")
         raise SarvamError(f"Sarvam refused the call: HTTP {e.code}{hint}. {detail}") from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise SarvamError(f"Couldn't reach Sarvam: {e}") from None
