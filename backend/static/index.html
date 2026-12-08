@@ -336,10 +336,13 @@
     <input type="file" id="upFile" accept="video/mp4,video/quicktime,video/x-m4v,video/x-matroska,video/webm,.mp4,.mov,.m4v,.mkv,.webm" hidden>
     <label class="field">Title<input type="text" id="upTitle" placeholder="e.g. Why clinics lose patients"></label>
     <label class="field">Brand<select id="upBrand"></select></label>
+    <label class="field">Your name, for the name tag<input type="text" id="upName" maxlength="60" placeholder="e.g. Harsha (leave empty to show the brand)"></label>
     <div class="toggles">
       <label><input type="checkbox" id="optFillers" checked> Remove filler words</label>
       <label><input type="checkbox" id="optPauses" checked> Remove long pauses</label>
-      <label><input type="checkbox" id="optZoom" checked> Punch-in zooms</label>
+      <label><input type="checkbox" id="optZoom" checked> Smart zooms</label>
+      <label><input type="checkbox" id="optMotion" checked> Motion graphics (picked automatically)</label>
+      <label><input type="checkbox" id="optSfx" checked> Sound effects</label>
       <label><input type="checkbox" id="optCaps" checked> Burn in captions</label>
       <label><input type="checkbox" id="optCard" checked> Brand end card</label>
     </div>

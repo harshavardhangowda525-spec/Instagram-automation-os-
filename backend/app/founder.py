@@ -12,7 +12,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from . import config, media, skills, transcribe
+from . import config, media, motion, skills, transcribe
 from . import db
 from .db import Asset, Brand, Project, QualityReport
 
@@ -20,7 +20,6 @@ CTA_RE = re.compile(r"^\s*(book|join|follow|click|comment|dm|subscribe|sign up|t
 FILLERS = {"um", "umm", "uh", "uhh", "uhm", "erm", "er", "hmm", "mm", "mmm", "ah"}
 OUT_W, OUT_H, FPS = 1080, 1920, 30
 END_CARD_S = 2.5
-CAPTION_MARGIN_V = 560  # px from bottom of 1920 => baseline at ~71% height (inside 9:16 safe zone)
 
 DEFAULT_SETTINGS = {
     "remove_fillers": True,
@@ -30,6 +29,9 @@ DEFAULT_SETTINGS = {
     "zoom": 1.12,         # punch-in scale on alternate segments
     "captions": True,
     "end_card": True,
+    "motion": True,       # the director picks motion graphics from the transcript
+    "sfx": True,          # whoosh / pop / hit sound effects under the graphics
+    "founder_name": "",   # shown on the name tag; the brand name is used if empty
     "denoise": "strong",  # off | light | strong
     "whisper_model": None,
 }
@@ -155,50 +157,6 @@ def caption_chunks(cap_words: list[dict], max_words: int = 3, max_gap: float = 0
     return [{"s": c[0]["s"], "e": c[-1]["e"], "words": c, "text": " ".join(x["w"] for x in c)} for c in chunks]
 
 
-def _ass_color(hex_rgb: str) -> str:
-    h = hex_rgb.lstrip("#")
-    return f"&H00{h[4:6]}{h[2:4]}{h[0:2]}&".upper()
-
-
-def _ass_time(t: float) -> str:
-    t = max(0.0, t)
-    h, rem = divmod(t, 3600)
-    m, s = divmod(rem, 60)
-    return f"{int(h)}:{int(m):02d}:{s:05.2f}"
-
-
-def write_ass(chunks: list[dict], accent: str, path: Path) -> int:
-    head = f"""[Script Info]
-ScriptType: v4.00+
-PlayResX: {OUT_W}
-PlayResY: {OUT_H}
-WrapStyle: 0
-ScaledBorderAndShadow: yes
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,Inter,76,&H00FFFFFF,&H00FFFFFF,&H00101010,&H64000000,-1,0,0,0,100,100,0,0,1,6,2,2,90,90,{CAPTION_MARGIN_V},1
-
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-    acc = _ass_color(accent)
-    lines = []
-    for c in chunks:
-        ws = c["words"]
-        for k, w in enumerate(ws):
-            start = w["s"] if k else c["s"]
-            end = ws[k + 1]["s"] if k + 1 < len(ws) else c["e"] + 0.12
-            parts = []
-            for j, x in enumerate(ws):
-                t = x["w"].replace("{", "(").replace("}", ")")
-                parts.append("{\\c" + acc + "\\fscx108\\fscy108}" + t + "{\\c&H00FFFFFF&\\fscx100\\fscy100}" if j == k else t)
-            pop = "{\\fad(60,0)}" if k == 0 else ""
-            lines.append(f"Dialogue: 0,{_ass_time(start)},{_ass_time(end)},Cap,,0,0,0,,{pop}{' '.join(parts)}")
-    path.write_text(head + "\n".join(lines) + "\n", encoding="utf-8")
-    return len(lines)
-
-
 def write_srt(chunks: list[dict], path: Path) -> None:
     def ts(t):
         ms = int(round(t * 1000))
@@ -229,7 +187,19 @@ def _even(n: float) -> int:
     return int(n) // 2 * 2
 
 
-def segment_filter(w: int, h: int, zoom: float) -> str:
+def segment_filter(w: int, h: int, zoom: float | dict) -> str:
+    """Crop to 9:16, then zoom. `zoom` is a fixed factor or a motion.zoom_specs() entry (eased zoom + shake)."""
+    if isinstance(zoom, dict):
+        if w / h > OUT_W / OUT_H:
+            cw, ch = _even(h * OUT_W / OUT_H), _even(h)
+        else:
+            cw, ch = _even(w), _even(w * OUT_H / OUT_W)
+        cx, cy = _even((w - cw) / 2), _even((h - ch) * 0.4)
+        z, sx, sy = motion.zoom_filter(zoom)
+        return (f"crop={cw}:{ch}:{cx}:{cy},"
+                f"scale=w='trunc({OUT_W}*({z})/2)*2':h='trunc({OUT_H}*({z})/2)*2':eval=frame:flags=bicubic,"
+                f"crop={OUT_W}:{OUT_H}:x='clip((iw-{OUT_W})/2+({sx}),0,iw-{OUT_W})':y='clip((ih-{OUT_H})*0.4+({sy}),0,ih-{OUT_H})',"
+                f"setsar=1,fps={FPS},format=yuv420p")
     if w / h > OUT_W / OUT_H:   # wider than 9:16: crop the sides
         cw, ch = _even(h * OUT_W / OUT_H), _even(h)
     else:                       # taller: crop top/bottom
@@ -244,48 +214,37 @@ def render_segment(src: Path, seg: dict, info: dict, dst: Path) -> None:
     d = seg["e"] - seg["s"]
     fade = min(0.015, d / 4)
     media.run([config.FFMPEG, "-y", "-v", "error", "-ss", f"{seg['s']:.3f}", "-i", str(src), "-t", f"{d:.3f}",
-               "-vf", segment_filter(info["width"], info["height"], seg["zoom"]),
+               "-vf", segment_filter(info["width"], info["height"], seg.get("zoom_spec") or seg["zoom"]),
                "-af", f"aformat=sample_rates=48000:channel_layouts=stereo,afade=t=in:d={fade:.3f},"
                       f"afade=t=out:st={max(0, d - fade):.3f}:d={fade:.3f}",
                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-c:a", "pcm_s16le", str(dst)])
 
 
 def render_end_card(brand: Brand, work: Path, dst: Path) -> None:
-    """Runs inside the work dir so relative textfile/font paths resolve (no Windows path escaping)."""
-    import subprocess
-    font = media.find_font()
-    (work / "card_name.txt").write_text(brand.name, encoding="utf-8")
-    (work / "card_tag.txt").write_text(brand.tagline, encoding="utf-8")
-    (work / "card_cta.txt").write_text(brand.cta, encoding="utf-8")
-    ff = ""
-    if font:
-        shutil.copyfile(font, work / "card_font.ttf")
-        ff = "fontfile=card_font.ttf:"
-    acc = brand.accent.lstrip("#")
-    vf = (f"drawbox=x=110:y=1020:w=860:h=140:color=0x{acc}@1:t=fill,"
-          f"drawtext={ff}textfile=card_name.txt:fontsize=84:fontcolor=white:x=(w-text_w)/2:y=780,"
-          f"drawtext={ff}textfile=card_tag.txt:fontsize=40:fontcolor=white@0.7:x=(w-text_w)/2:y=900,"
-          f"drawtext={ff}textfile=card_cta.txt:fontsize=50:fontcolor=white:x=(w-text_w)/2:y=1068,"
-          f"fade=t=in:d=0.35,format=yuv420p")
-    proc = subprocess.run([config.FFMPEG, "-y", "-v", "error",
-                           "-f", "lavfi", "-i", f"color=c=0x{brand.bg.lstrip('#')}:s={OUT_W}x{OUT_H}:r={FPS}:d={END_CARD_S}",
-                           "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{END_CARD_S}",
-                           "-vf", vf, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-c:a", "pcm_s16le",
-                           dst.name], cwd=work, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if proc.returncode != 0:
-        raise media.MediaError("end card render failed: " + proc.stderr[-600:])
+    """A silent brand-colour clip; the motion overlay draws the logo, name, tagline and button on it."""
+    media.run([config.FFMPEG, "-y", "-v", "error",
+               "-f", "lavfi", "-i", f"color=c=0x{brand.bg.lstrip('#')}:s={OUT_W}x{OUT_H}:r={FPS}:d={END_CARD_S}",
+               "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{END_CARD_S}",
+               "-vf", "format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "16", "-c:a", "pcm_s16le",
+               str(dst)])
 
 
-def render_final(work: Path, parts: list[Path], with_captions: bool, total: float, on_progress,
-                 denoise: str = "strong") -> Path:
+def render_final(work: Path, parts: list[Path], with_overlay: bool, total: float, on_progress,
+                 denoise: str = "strong", sfx: Path | None = None) -> Path:
+    """Joins the parts, burns in the motion overlay (captions + graphics), cleans the voice, mixes sound effects."""
     lst = work / "concat.txt"
     lst.write_text("".join(f"file '{p.name}'\n" for p in parts), encoding="utf-8")
     out = work / "final.mp4"
-    vf = ["ass=captions.ass"] if with_captions else []
     args = [config.FFMPEG, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst.name]
-    if vf:
-        args += ["-vf", ",".join(vf)]
-    args += ["-af", audio_chain(denoise, work),
+    if sfx:
+        args += ["-i", sfx.name]
+    graph = ["[0:v]" + ("ass=overlay.ass:fontsdir=fonts" if with_overlay else "null") + "[v]",
+             f"[0:a]{audio_chain(denoise, work)}[voice]"]
+    if sfx:
+        graph.append("[1:a]volume=0.45[fx];[voice][fx]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95[a]")
+    else:
+        graph.append("[voice]anull[a]")
+    args += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]",
              "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS),
              "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out.name]
     media.ffmpeg_with_progress(args, total, on_progress, cwd=work)
@@ -294,7 +253,7 @@ def render_final(work: Path, parts: list[Path], with_captions: bool, total: floa
 
 # ----------------------------------------------------------------- QA
 def quality_checks(final: Path, expected: float, speech_dur: float, n_captions: int, captions_on: bool,
-                   end_card: bool, hook: dict | None) -> list[dict]:
+                   end_card: bool, hook: dict | None, motion_summary: dict | None = None) -> list[dict]:
     info = media.probe(final)
     det = media.detect_intervals(final)
     checks = []
@@ -315,8 +274,11 @@ def quality_checks(final: Path, expected: float, speech_dur: float, n_captions: 
     add("No frozen video", not frozen, "none" if not frozen else f"frozen from {frozen[0]:.1f}s", warn=True)
     if captions_on:
         add("Captions burned in", n_captions > 0, f"{n_captions} caption events" if n_captions else "no speech found", warn=True)
-        add("Captions in safe zone", True, f"baseline at {(OUT_H - CAPTION_MARGIN_V) / OUT_H:.0%} of height")
+        add("Captions in safe zone", True, f"centred at {motion.CAP_Y / OUT_H:.0%} of height")
     add("CTA end card", end_card, "brand card appended" if end_card else "disabled in settings", warn=True)
+    if motion_summary is not None:
+        checks.append({"name": "Motion graphics", "status": "info",
+                       "detail": ", ".join(f"{v} {k}" for k, v in motion_summary.items()) or "none matched this video"})
     if hook:
         checks.append({"name": "Hook score", "status": "info",
                        "detail": f"{hook['score']:.0f} {hook['verdict']} · weakest {hook.get('weakest', '-')}"})
@@ -410,20 +372,34 @@ def run(ctx) -> None:
     # 5 timeline + captions
     ctx.checkpoint()
     chunks = caption_chunks(tl["words"]) if settings["captions"] else []
-    n_caps = write_ass(chunks, brand.accent, work / "captions.ass") if chunks else 0
+    plan = motion.direct(tl["words"], tl["speech_duration"], founder_name=settings.get("founder_name") or "",
+                         brand_name=brand.name, motion=bool(settings.get("motion", True)))
+    specs = motion.zoom_specs(tl["segments"], plan, settings["punch_in"], float(settings["zoom"]))
+    for sg, spec in zip(tl["segments"], specs):
+        sg["zoom_spec"] = spec
+        sg["zoom"] = round(max(spec["z0"], spec["z1"]) + (0.16 if spec["hit"] is not None else 0), 2)
+    motion.install_fonts(work)
+    n_caps = motion.write_overlay(plan, tl["words"], chunks, tl["speech_duration"],
+                                  tl["speech_duration"] + (END_CARD_S if settings["end_card"] else 0), brand,
+                                  work / "overlay.ass", captions=bool(settings["captions"]),
+                                  end_card=bool(settings["end_card"]), motion=bool(settings.get("motion", True)))
+    msum = motion.summary(plan)
     write_srt(chunks, work / "captions.srt")
     total = tl["speech_duration"] + (END_CARD_S if settings["end_card"] else 0)
     timeline = {"version": 1, "fps": FPS, "width": OUT_W, "height": OUT_H, "duration": round(total, 3),
                 "tracks": {"video": tl["segments"],
                            "captions": [{"s": c["s"], "e": c["e"], "text": c["text"]} for c in chunks],
                            "end_card": {"s": tl["speech_duration"], "dur": END_CARD_S, "cta": brand.cta} if settings["end_card"] else None,
+                           "motion": plan["effects"],
                            "audio": {"denoise": settings.get("denoise", "strong"),
                                      "chain": audio_chain(settings.get("denoise", "strong"))}},
                 "source": {"file": src_asset.original_name, **info}}
     (work / "timeline.json").write_text(json.dumps(timeline, indent=2), encoding="utf-8")
     ctx.emit("timeline", {"segments": tl["segments"], "captions": timeline["tracks"]["captions"],
                           "duration": timeline["duration"], "speech_duration": tl["speech_duration"],
-                          "end_card": timeline["tracks"]["end_card"]}, step="timeline", progress=0.42)
+                          "end_card": timeline["tracks"]["end_card"],
+                          "motion": {"summary": msum, "effects": [{k: f[k] for k in ("kind", "s", "e")} for f in plan["effects"]]}},
+             step="timeline", progress=0.42)
 
     # 6 render
     parts = []
@@ -447,14 +423,16 @@ def run(ctx) -> None:
             last[0] = pct
             ctx.emit("render_progress", {"pct": pct, "phase": "final encode · H.264 / AAC"}, step="render",
                      progress=0.67 + 0.2 * f)
-    final = render_final(work, parts, n_caps > 0, total, prog, settings.get("denoise", "strong"))
+    sfx = motion.render_sfx(work, motion.sfx_cues(plan, tl["speech_duration"], settings["end_card"]), total) \
+        if settings.get("sfx", True) and settings.get("motion", True) else None
+    final = render_final(work, parts, True, total, prog, settings.get("denoise", "strong"), sfx)
     media.thumbnail(final, min(0.8, total / 3), work / "thumbnail.jpg", width=540)
     ctx.emit("rendered", {"video": "final.mp4", "thumbnail": "thumbnail.jpg", "duration": total},
              step="render", progress=0.88)
 
     # 7 QA
     ctx.checkpoint()
-    checks = quality_checks(final, total, tl["speech_duration"], n_caps, settings["captions"], settings["end_card"], hook)
+    checks = quality_checks(final, total, tl["speech_duration"], n_caps, settings["captions"], settings["end_card"], hook, msum)
     passed = not any(c["status"] == "fail" for c in checks)
     with db.SessionLocal() as s:
         s.add(QualityReport(project_id=ctx.project_id, passed=passed, checks=checks))

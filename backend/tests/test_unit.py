@@ -3,7 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from backend.app import founder, skills
+import types
+
+from backend.app import founder, motion, skills
 
 
 def W(w, s, e):
@@ -52,9 +54,11 @@ def test_caption_chunks_and_ass(tmp_path: Path):
     cw = [W("one", 0, .2), W("two", .25, .4), W("three.", .45, .6), W("four", .7, .9)]
     chunks = founder.caption_chunks(cw, max_words=3)
     assert [c["text"] for c in chunks] == ["one two three.", "four"]
-    n = founder.write_ass(chunks, "#3F82FF", tmp_path / "c.ass")
-    text = (tmp_path / "c.ass").read_text()
-    assert n == 4 and "PlayResY: 1920" in text and "&H00FF823F&" in text
+    brand = types.SimpleNamespace(name="Acme", tagline="", cta="Book now", accent="#3F82FF", accent2="#8FD3FF", bg="#06101F")
+    plan = motion.direct(cw, 1.0)
+    n = motion.write_overlay(plan, cw, chunks, 1.0, 3.5, brand, tmp_path / "c.ass")
+    text = (tmp_path / "c.ass").read_text(encoding="utf-8")
+    assert n == 4 and "PlayResY: 1920" in text and "&HFF823F&" in text and "BOOK NOW" not in text and "Book now" in text
     founder.write_srt(chunks, tmp_path / "c.srt")
     assert "00:00:00,000 --> 00:00:00,600" in (tmp_path / "c.srt").read_text()
 
@@ -82,3 +86,55 @@ def test_audio_chain_levels():
     assert "afftdn" in strong and "anlmdn" in strong and strong.endswith("aresample=48000")
     assert "afftdn" not in founder.audio_chain("off")
     assert founder.audio_chain("bogus") == strong  # unknown values fall back to strong
+
+
+def _words(script: str, gap: float = 0.33) -> list[dict]:
+    out, t = [], 0.0
+    for line in script.split("|"):
+        for w in line.split():
+            out.append({"w": w, "s": round(t, 3), "e": round(t + gap - 0.03, 3)})
+            t += gap
+        t += 0.4
+    return out
+
+
+def test_director_picks_effects_from_what_is_said():
+    words = _words("Your website is losing customers every single day.|I'll show you three things.|"
+                   "First, your site takes 8 seconds to load.|Second, there is no clear price on the page.|"
+                   "Third, nobody replies on WhatsApp.|Our clients got 40% more leads in two months.|"
+                   "We fix this for clinics.|Book a demo today.")
+    speech = words[-1]["e"] + 0.3
+    plan = motion.direct(words, speech, founder_name="Asha", brand_name="Acme")
+    kinds = [f["kind"] for f in plan["effects"]]
+    assert kinds[0] == "hook" and kinds.count("point") == 3 and "name" in kinds and "follow" in kinds
+    points = [f for f in plan["effects"] if f["kind"] == "point"]
+    assert points[1]["text"] == "there is no clear price"           # never ends on "on the"
+    num = next(f for f in plan["effects"] if f["kind"] == "number")
+    assert num["figure"] == "40%" and num["label"] == "more leads"    # exact words said, nothing invented
+    name = next(f for f in plan["effects"] if f["kind"] == "name")
+    assert name["name"] == "Asha" and name["role"] == "Founder · Acme"
+    top = sorted((f["s"], f["e"]) for f in plan["effects"] if f["kind"] in {"hook", "point", "number", "icon", "impact"})
+    assert all(a[1] <= b[0] for a, b in zip(top, top[1:]))         # top graphics never overlap
+    assert motion.direct(words, speech, motion=False)["effects"] == []
+
+
+def test_zoom_specs_ease_into_the_hook_and_shake_on_impact():
+    segs = [{"i": 0, "out_s": 0.0, "dur": 3.0}, {"i": 1, "out_s": 3.0, "dur": 4.0}]
+    plan = {"effects": [{"kind": "hook", "s": 0.0, "e": 2.0}, {"kind": "impact", "s": 4.0, "e": 4.9}]}
+    a, b = motion.zoom_specs(segs, plan, True, 1.1)
+    assert (a["z0"], a["z1"]) == (1.0, 1.22) and a["shakes"]
+    assert b["hit"] == pytest.approx(1.0) and b["shakes"] == [pytest.approx(1.0)]
+    z, sx, _ = motion.zoom_filter(b)
+    assert "clip(" in z and "sin(" in sx and "\\" not in z
+
+
+def test_segment_filter_with_zoom_spec_scales_per_frame():
+    spec = {"z0": 1.0, "z1": 1.2, "at": 0.0, "ease": 1.0, "hit": None, "shakes": []}
+    f = founder.segment_filter(1920, 1080, spec)
+    assert "eval=frame" in f and f.endswith("format=yuv420p")
+
+
+def test_sfx_cues_follow_the_effects():
+    plan = {"effects": [{"kind": "hook", "s": 0.0}, {"kind": "point", "s": 5.0}]}
+    cues = motion.sfx_cues(plan, 10.0, True)
+    assert ("rise", 10.0) in cues and any(c[0] == "ding" for c in cues)

@@ -267,6 +267,8 @@ const H = {
     chip('captions · faster-whisper');
     await wait(500);
     log(`Timeline · ${d.segments.length} cuts, ${d.captions.length} captions, ${fmt(d.duration)} total`);
+    const mo = d.motion && d.motion.summary ? Object.entries(d.motion.summary) : [];
+    if (mo.length){ chip('motion graphics · director'); log(`Motion graphics picked from your words · ${mo.map(([k, v]) => `${v} ${esc(k)}`).join(', ')}`, 'ok'); }
   },
   async render_progress(d){
     if (!sel.scan){
@@ -440,7 +442,7 @@ function wireUpload(){
   $('#upForm').addEventListener('submit', e => {
     e.preventDefault(); if (!upFile) return;
     const fd = new FormData(); fd.append('file', upFile); fd.append('brand', $('#upBrand').value); fd.append('title', $('#upTitle').value.trim());
-    fd.append('settings', JSON.stringify({remove_fillers: $('#optFillers').checked, remove_pauses: $('#optPauses').checked, punch_in: $('#optZoom').checked, captions: $('#optCaps').checked, end_card: $('#optCard').checked, denoise: $('#optDenoise').value}));
+    fd.append('settings', JSON.stringify({remove_fillers: $('#optFillers').checked, remove_pauses: $('#optPauses').checked, punch_in: $('#optZoom').checked, captions: $('#optCaps').checked, end_card: $('#optCard').checked, denoise: $('#optDenoise').value, motion: $('#optMotion').checked, sfx: $('#optSfx').checked, founder_name: $('#upName').value.trim()}));
     const xhr = new XMLHttpRequest(); xhr.open('POST', '/api/projects');
     $('#upBarWrap').hidden = false; $('#upGo').disabled = true; $('#upErr').hidden = true;
     xhr.upload.onprogress = ev => { if (ev.lengthComputable) setBar($('#upBar'), ev.loaded/ev.total*100); };
