@@ -99,7 +99,7 @@ def key_hint() -> dict:
     for n in ALIASES["SARVAM_API_KEY"]:
         v = os.getenv(n, "").strip().strip('"').strip("'")
         if v and not _placeholder(v):
-            kind = "AI models key (sk_…), not a Voice Agents key" if v.lower().startswith("sk_") else "looks like a workspace key"
+            kind = "must be the key from Samvaad → Settings → API Key"
             return {"from": n, "shows": f"{v[:4]}…{v[-2:]}", "length": len(v), "kind": kind}
     return {}
 
@@ -200,9 +200,10 @@ def place_call(call_id: str, webhook_url: str, variables: dict, phone: str | Non
     except urllib.error.HTTPError as e:
         detail = e.read()[:400].decode("utf-8", "replace")
         kh = key_hint()
-        k401 = (" (Sarvam didn't accept this key. Calls need the Voice Agents workspace key from Samvaad → Settings →"
-                " API Key, not the sk_… AI models key. Key in use: "
-                f"{kh.get('shows', '?')}, {kh.get('length', 0)} characters, from {kh.get('from', '?')})")
+        k401 = (" (Sarvam didn't accept this key for this workspace. The key, Org ID and Workspace ID must all come"
+                " from the same Samvaad workspace (Samvaad → Settings → API Key). Sent: key "
+                f"{kh.get('shows', '?')} ({kh.get('length', 0)} characters), org {env('SARVAM_ORG_ID') or '(empty)'},"
+                f" workspace {env('SARVAM_WORKSPACE_ID') or '(empty)'})")
         hint = {401: k401, 403: " (check the API key and org/workspace ids)",
                 404: " (check the org, workspace and agent ids)",
                 422: " (Sarvam says a field is missing or wrong, see below)"}.get(e.code, "")

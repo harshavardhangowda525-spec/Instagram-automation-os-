@@ -1,3 +1,9 @@
+/* show any script error on screen (and in the upload box), instead of failing silently */
+window.addEventListener('error', e => { try { const m = `Something broke on this page: ${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno}). Press Ctrl+F5; if it stays, send this message.`;
+  const u = document.querySelector('#upErr'); if (u && !document.querySelector('#upOverlay').hidden){ u.textContent = m; u.hidden = false; }
+  const t = document.createElement('div'); t.setAttribute('role', 'alert'); t.textContent = m;
+  t.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;max-width:80vw;background:#7f1d1d;color:#fff;padding:10px 14px;border-radius:10px;font:13px system-ui';
+  document.body.appendChild(t); setTimeout(() => t.remove(), 15000); } catch {} });
 /* Infinity Content OS · Founder Edit studio.
    The cursor is driven by real job events streamed from the local worker (SSE).
    Finished projects replay instantly; live jobs are animated step by step. */
@@ -458,7 +464,7 @@ function wireUpload(){
         closeUpload(); $('#upTitle').value = ''; userPicked = false; subscribe(body); refreshProjects(); log(`Uploaded <b>${esc(body.title)}</b>`);
       } else { $('#upErr').textContent = body.detail || `Upload failed (${xhr.status})`; $('#upErr').hidden = false; $('#upGo').disabled = false; }
     };
-    xhr.onerror = () => { $('#upErr').textContent = 'Upload failed. Is the server still running?'; $('#upErr').hidden = false; $('#upGo').disabled = false; };
+    xhr.onerror = () => { $('#upErr').textContent = 'Upload failed: the app on this computer did not answer. Is the black start.bat window still open?'; $('#upErr').hidden = false; $('#upGo').disabled = false; };
     xhr.send(fd);
   });
 }
