@@ -324,3 +324,21 @@ def test_pages_and_scripts_are_never_stale(world):
     c = TestClient(main.app, base_url="http://127.0.0.1:8420")
     for path in ("/", "/static/studio.js", "/static/modules.js", f"/review/{world}"):
         assert c.get(path).headers.get("cache-control") == "no-cache", path
+
+
+def test_problem_report_and_readable_errors(world, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from backend.app import main, media
+    c = TestClient(main.app, base_url="http://127.0.0.1:8420", raise_server_exceptions=False)
+    c.post("/api/client-error", json={"message": "x is undefined", "where": "studio.js:450"})
+    r = c.get("/api/diagnostics")
+    assert r.status_code == 200 and "ffprobe" in r.text and "x is undefined" in r.text
+    assert "test-key-123456" not in r.text
+
+    def boom(path):
+        raise KeyError("rotation")
+    monkeypatch.setattr(media, "probe", boom)
+    r = c.post("/api/projects", files={"file": ("a.mp4", b"\x00" * 10, "video/mp4")}, data={"brand": "infinity-web-apps"})
+    assert r.status_code in (400, 500)
+    assert "KeyError" in r.json()["detail"] or "brand" in r.json()["detail"]

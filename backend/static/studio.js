@@ -3,7 +3,15 @@ window.addEventListener('error', e => { try { const m = `Something broke on this
   const u = document.querySelector('#upErr'); if (u && !document.querySelector('#upOverlay').hidden){ u.textContent = m; u.hidden = false; }
   const t = document.createElement('div'); t.setAttribute('role', 'alert'); t.textContent = m;
   t.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:9999;max-width:80vw;background:#7f1d1d;color:#fff;padding:10px 14px;border-radius:10px;font:13px system-ui';
-  document.body.appendChild(t); setTimeout(() => t.remove(), 15000); } catch {} });
+  document.body.appendChild(t); setTimeout(() => t.remove(), 15000);
+  const rb = document.querySelector('#upReport'); if (rb) rb.hidden = false;
+  fetch('/api/client-error', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: String(e.message), where: `${(e.filename || '').split('/').pop()}:${e.lineno}`})}).catch(() => {}); } catch {} });
+async function copyReport(btn){
+  try { const t = await (await fetch('/api/diagnostics')).text();
+    try { await navigator.clipboard.writeText(t); btn.textContent = 'Copied. Paste it to Claude.'; }
+    catch { const w = window.open('', '_blank'); w.document.body.innerText = t; btn.textContent = 'Report opened in a new tab: copy it from there.'; }
+  } catch (err){ btn.textContent = 'The app is not answering. Is the start.bat window open?'; }
+}
 /* Infinity Content OS · Founder Edit studio.
    The cursor is driven by real job events streamed from the local worker (SSE).
    Finished projects replay instantly; live jobs are animated step by step. */
@@ -444,6 +452,7 @@ function pick(f){ if (!f) return; upFile = f; $('#upName').textContent = `${f.na
 function wireUpload(){
   $('#uploadBtn').addEventListener('click', openUpload);
   $('#upCancel').addEventListener('click', closeUpload);
+  $('#upReport').addEventListener('click', e => copyReport(e.target));
   $('#upOverlay').addEventListener('click', e => { if (e.target.id === 'upOverlay') closeUpload(); });
   $('#upFile').addEventListener('change', e => pick(e.target.files[0]));
   const drop = $('#drop');
@@ -462,9 +471,9 @@ function wireUpload(){
       if (xhr.status >= 200 && xhr.status < 300){
         if (body.duplicate) toast('This exact file is already being edited. Showing that job.');
         closeUpload(); $('#upTitle').value = ''; userPicked = false; subscribe(body); refreshProjects(); log(`Uploaded <b>${esc(body.title)}</b>`);
-      } else { $('#upErr').textContent = body.detail || `Upload failed (${xhr.status})`; $('#upErr').hidden = false; $('#upGo').disabled = false; }
+      } else { $('#upErr').textContent = body.detail || `Upload failed (${xhr.status}): ${xhr.responseText.slice(0, 300)}`; $('#upErr').hidden = false; $('#upGo').disabled = false; $('#upReport').hidden = false; }
     };
-    xhr.onerror = () => { $('#upErr').textContent = 'Upload failed: the app on this computer did not answer. Is the black start.bat window still open?'; $('#upErr').hidden = false; $('#upGo').disabled = false; };
+    xhr.onerror = () => { $('#upErr').textContent = 'Upload failed: the app on this computer did not answer. Is the black start.bat window still open?'; $('#upErr').hidden = false; $('#upGo').disabled = false; $('#upReport').hidden = false; };
     xhr.send(fd);
   });
 }

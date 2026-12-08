@@ -24,6 +24,37 @@ from .routes_review import router as review_router
 from .routes_studio import router as studio_router
 from .providers import PROVIDERS
 
+import logging
+import logging.handlers
+import platform
+import subprocess
+import sys
+import traceback
+from collections import deque
+
+log = logging.getLogger("icos")
+CLIENT_ERRORS: deque = deque(maxlen=20)
+
+
+def _setup_logging() -> None:
+    """Errors go to data/icos.log too, so a problem report can include them."""
+    try:
+        config.ensure_dirs()
+        root = logging.getLogger()
+        if not any(isinstance(h, logging.handlers.RotatingFileHandler) for h in root.handlers):
+            fh = logging.handlers.RotatingFileHandler(config.DATA_DIR / "icos.log", maxBytes=1_000_000, backupCount=1,
+                                                      encoding="utf-8")
+            fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+            fh.setLevel(logging.INFO)
+            root.addHandler(fh)
+            if root.level > logging.INFO or root.level == logging.NOTSET:
+                root.setLevel(logging.INFO)
+    except OSError:
+        pass
+
+
+_setup_logging()
+
 SAFE_NAME = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 SAFE_ID = re.compile(r"^[a-f0-9]{12}$")
 
@@ -45,6 +76,14 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Infinity Content OS", lifespan=lifespan)
 app.include_router(studio_router)
 app.include_router(review_router)
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    """Say what actually went wrong (in the red error text) instead of a bare 'Internal Server Error'."""
+    log.error("%s %s failed:\n%s", request.method, request.url.path, traceback.format_exc())
+    return JSONResponse({"detail": f"Something went wrong on this computer: {type(exc).__name__}: {str(exc)[:400]}. "
+                                   "Use 'Copy problem report' and send it."}, status_code=500)
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
 
 
@@ -338,6 +377,58 @@ def run_skill(name: str, body: SkillIn):
     except skills.SkillError as e:
         raise HTTPException(500, str(e))
     raise HTTPException(404, "Skill not found. Use hookscore, beats, caption, humanize or detect.")
+
+
+# ---------------------------------------------------------------- problem report
+class ClientErrorIn(BaseModel):
+    message: str = Field("", max_length=2000)
+    where: str = Field("", max_length=200)
+
+
+@app.post("/api/client-error")
+def client_error(body: ClientErrorIn):
+    CLIENT_ERRORS.append(f"{body.where}: {body.message}")
+    log.warning("page error · %s: %s", body.where, body.message)
+    return {"ok": True}
+
+
+def _version(cmd: list[str]) -> str:
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=10, encoding="utf-8", errors="replace")
+        return (out.stdout or out.stderr).strip().splitlines()[0][:120]
+    except (OSError, IndexError, subprocess.TimeoutExpired) as e:
+        return f"not found ({type(e).__name__})"
+
+
+@app.get("/api/diagnostics")
+def diagnostics():
+    """Plain-text report for support. No keys, no file contents."""
+    lines = ["Infinity Content OS problem report"]
+    try:
+        commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=config.ROOT, capture_output=True, text=True,
+                                timeout=5).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        commit = "?"
+    lines += [f"version {commit} · Python {sys.version.split()[0]} · {platform.platform()}",
+              f"ffmpeg: {_version([config.FFMPEG, '-version'])}", f"ffprobe: {_version([config.FFPROBE, '-version'])}",
+              f"worker paused: {worker.paused.is_set()} · current job: {worker.current}",
+              f"upload folder: {config.UPLOAD_DIR} (free {shutil.disk_usage(config.DATA_DIR).free // 2**30} GB)"]
+    with db.SessionLocal() as s:
+        jobs = s.query(Job).order_by(Job.created_at.desc()).limit(8).all()
+        lines.append("recent jobs:")
+        for j in jobs:
+            lines.append(f"  {j.created_at:%d %b %H:%M} {j.type} {j.status} step={j.step} "
+                         f"{round((j.progress or 0) * 100)}% attempts={j.attempts} {(j.error or '')[:300]}")
+    lines.append("page errors:")
+    lines += [f"  {e}" for e in CLIENT_ERRORS] or ["  none"]
+    try:
+        tail = (config.DATA_DIR / "icos.log").read_text(encoding="utf-8", errors="replace").splitlines()[-40:]
+    except OSError:
+        tail = []
+    secret = re.compile(r"(sk_|key|secret|token)\S*", re.I)
+    lines.append("log (last lines):")
+    lines += ["  " + secret.sub("[hidden]", t)[:300] for t in tail] or ["  empty"]
+    return StreamingResponse(iter(["\n".join(lines) + "\n"]), media_type="text/plain; charset=utf-8")
 
 
 # ---------------------------------------------------------------- UI
