@@ -99,7 +99,7 @@ def key_hint() -> dict:
     for n in ALIASES["SARVAM_API_KEY"]:
         v = os.getenv(n, "").strip().strip('"').strip("'")
         if v and not _placeholder(v):
-            kind = "must be the key from Samvaad → Settings → API Key"
+            kind = "Samvaad voice key" if v.lower().startswith("sk_samvaad_") else "check it's the key from Samvaad → Settings → API Key"
             return {"from": n, "shows": f"{v[:4]}…{v[-2:]}", "length": len(v), "kind": kind}
     return {}
 
@@ -109,7 +109,9 @@ def parse_block(text: str) -> tuple[dict, list[str]]:
     Returns (values, names it didn't recognise). Placeholders like SARVAM_ORG_ID=SARVAM_ORG_ID are skipped."""
     lookup = {alt: canon for canon, alts in ALIASES.items() for alt in alts}
     out, unknown = {}, []
-    for line in (text or "").splitlines():
+    # one per line, or all on one line separated by commas/semicolons ("api key: …, Agent ID: …")
+    parts = re.split(r"[\r\n;]+|,\s*(?=[A-Za-z][A-Za-z0-9 _.-]{0,60}?\s*[:=])", text or "")
+    for line in parts:
         line = line.strip().lstrip("-*•").strip()
         m = re.match(r"^(?:export\s+|set\s+)?([A-Za-z][A-Za-z0-9 _.-]{0,60}?)\s*(?:=|:)\s*(.+)$", line)
         if not m:

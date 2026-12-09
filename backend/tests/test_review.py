@@ -342,3 +342,17 @@ def test_problem_report_and_readable_errors(world, monkeypatch):
     r = c.post("/api/projects", files={"file": ("a.mp4", b"\x00" * 10, "video/mp4")}, data={"brand": "infinity-web-apps"})
     assert r.status_code in (400, 500)
     assert "KeyError" in r.json()["detail"] or "brand" in r.json()["detail"]
+
+
+def test_paste_all_on_one_line():
+    one = ("sarvam api key: sk_samvaad_aaaa1111_BBBBccccDDDDeeee, SARVAM_AGENT_PHONE_NUMBER: +918000000000, "
+           "SARVAM_ASSISTANT_AGENT_ID:Jarvis-Assi-1234-abcd, SARVAM_ASSISTANT_AGENT_VERSION:10, "
+           "SARVAM_CONNECTION_ID:f0e9-b2-6d1d-29d5, SARVAM_ORG_ID:SARVAM_ORG_ID, "
+           "SARVAM_WEBHOOK_SECRET: 0123456789abcdef0123456789abcdef, SARVAM_WORKSPACE_ID: 01a1d5b7-aaaa-bbbb-cccc-dddddddddddd")
+    got, _ = sarvam.parse_block(one)
+    assert got["SARVAM_API_KEY"] == "sk_samvaad_aaaa1111_BBBBccccDDDDeeee"
+    assert got["SARVAM_APP_ID"] == "Jarvis-Assi-1234-abcd" and got["SARVAM_APP_VERSION"] == "10"
+    assert got["SARVAM_CONNECTION_ID"] == "f0e9-b2-6d1d-29d5"
+    assert got["SARVAM_WEBHOOK_SECRET"] == "0123456789abcdef0123456789abcdef"
+    assert got["SARVAM_WORKSPACE_ID"] == "01a1d5b7-aaaa-bbbb-cccc-dddddddddddd"
+    assert got["SARVAM_AGENT_PHONE_NUMBER"] == "+918000000000" and "SARVAM_ORG_ID" not in got
